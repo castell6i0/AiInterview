@@ -1,4 +1,3 @@
-// Login code popup: 6 boxes -> digits gather and spin -> spinner -> main page.
 (function () {
     var form = document.querySelector("[data-otp]");
     if (!form) return;
@@ -45,9 +44,13 @@
         row.classList.add("is-gather");
         var result = await Promise.all([post(form.action, new FormData(form)), wait(450)]).then(function (x) { return x[0]; });
         if (result.ok) {
-            row.classList.add("is-loading");
-            await wait(500);
-            location.assign(result.redirect); // the spinner keeps turning until the next page paints
+            if (!document.documentElement.classList.contains("motion-off")) {
+                row.classList.add("is-logo");
+                await wait(650);
+                await splash(row.querySelector(".otp-logo .brand-mark"));
+                try { sessionStorage.setItem("login-held", "1"); } catch (e) { }
+            }
+            location.assign(result.redirect);
             return;
         }
         row.classList.remove("is-gather");
@@ -56,6 +59,19 @@
         error.textContent = result.error;
         input.focus(); render();
         busy = false;
+    }
+    function splash(mark) {
+        var layer = document.createElement("div");
+        layer.className = "login-splash";
+        layer.innerHTML = '<span class="login-fly"><span class="brand-mark">il</span><span class="login-fly-name">InterviewLab<span class="brand-dot">.</span></span></span>';
+        document.body.append(layer);
+        document.documentElement.classList.add("vt-login");
+        var fly = layer.firstChild, a = mark.getBoundingClientRect(), b = fly.getBoundingClientRect();
+        mark.style.visibility = "hidden";
+        return fly.animate([
+            { transform: "translate(" + (a.left + a.width / 2 - b.left - b.width / 2) + "px," + (a.top + a.height / 2 - b.top - b.height / 2) + "px) scale(" + a.width / b.width + ")" },
+            { transform: "none" }
+        ], { duration: 700, easing: "cubic-bezier(.65,0,.35,1)" }).finished.then(function () { return wait(250); });
     }
     form.addEventListener("submit", function (e) { e.preventDefault(); submit(); });
 

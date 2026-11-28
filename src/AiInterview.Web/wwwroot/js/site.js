@@ -7,6 +7,11 @@ document.querySelectorAll('form[data-confirm]').forEach(form=>form.addEventListe
 const sync=()=>toggle.setAttribute('aria-expanded',String(!root.classList.contains('sidebar-collapsed')));sync();
 toggle.addEventListener('click',()=>{if(window.matchMedia('(max-width: 767px)').matches){document.getElementById('appNav')?.classList.remove('open');document.getElementById('menuToggle')?.setAttribute('aria-expanded','false');return;}
 const collapsed=root.classList.toggle('sidebar-collapsed');sync();try{localStorage.setItem('sidebar',collapsed?'collapsed':'open');}catch{}});})();
+(()=>{const b=document.getElementById('themeToggle');if(!b)return;const root=document.documentElement,light=()=>root.dataset.bsTheme==='light',sync=()=>b.setAttribute('aria-pressed',String(light()));sync();b.hidden=false;
+b.addEventListener('click',()=>{const flip=()=>{root.dataset.bsTheme=light()?'dark':'light';sync();try{localStorage.setItem('theme',root.dataset.bsTheme);}catch{}dispatchEvent(new Event('themechange'));};
+if(!document.startViewTransition||root.classList.contains('motion-off'))return flip();
+const r=b.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;root.style.setProperty('--wx',`${x}px`);root.style.setProperty('--wy',`${y}px`);root.style.setProperty('--wr',`${Math.hypot(Math.max(x,innerWidth-x),Math.max(y,innerHeight-y))}px`);
+root.classList.add('vt-theme');document.startViewTransition(flip).finished.finally(()=>root.classList.remove('vt-theme'));});})();
 // Click ripple on buttons, from the pointer position (skipped when effects are off).
 document.addEventListener('pointerdown',e=>{const b=e.target.closest?.('.btn');if(!b||b.disabled||document.documentElement.classList.contains('motion-off'))return;const r=b.getBoundingClientRect(),size=Math.max(r.width,r.height)*2.2,dot=document.createElement('span');dot.className='ripple';dot.style.cssText=`width:${size}px;height:${size}px;left:${e.clientX-r.left-size/2}px;top:${e.clientY-r.top-size/2}px`;dot.addEventListener('animationend',()=>dot.remove());b.append(dot);});
 // Copy buttons (e.g. class join code): [data-copy] puts its value on the clipboard and confirms in place.

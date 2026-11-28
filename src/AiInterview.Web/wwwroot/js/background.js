@@ -10,7 +10,9 @@
     const root = document.documentElement;
     const ctx = canvas.getContext('2d');
     const css = getComputedStyle(root);
-    const accent = css.getPropertyValue('--accent').trim(), cyan = css.getPropertyValue('--cyan').trim(), text = css.getPropertyValue('--text').trim(), font = css.getPropertyValue('--font-mono').trim();
+    const font = css.getPropertyValue('--font-mono').trim();
+    let accent, cyan, text;
+    const colors = () => [accent, cyan, text] = ['--accent', '--cyan', '--text'].map(name => css.getPropertyValue(name).trim());
     const tokens = ['SELECT *', 'O(n log n)', 'git commit', 'async/await', '404', 'HashMap', '{}', '=>', '0x1F', 'try/catch',
         'LEFT JOIN', 'GROUP BY', 'O(1)', 'git rebase', '200 OK', 'null', 'yield', 'queue.pop()', 'mutex', 'TCP/IP', 'ACID', 'git diff', '[]', '&&', 'REST', 'index'];
     let width = 0, height = 0, raf = 0, last = 0, resizeTimer = 0, scene = null;
@@ -141,8 +143,10 @@
         try { localStorage.setItem('effects', off ? 'off' : 'on'); } catch { /* preference not saved */ }
         start();
     });
+    window.addEventListener('themechange', () => { colors(); resize(); start(); });
     window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { resize(); start(); }, 150); });
     document.addEventListener('visibilitychange', () => document.hidden ? stop() : start());
+    colors();
     resize();
     start();
 })();

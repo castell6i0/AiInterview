@@ -1,11 +1,20 @@
 @model DashboardModel
-@{ ViewData["Title"] = "Góc luyện tập"; var resume = Model.Recent.FirstOrDefault(s => s.Status != SessionStatus.Completed); var average = Ui.Score(Model.AverageScore); var hasDelivery = Model.Progress.Any(x => x.WordCount.HasValue); var weak = Model.Skills.Take(3).ToList(); }
-<div class="page-heading"><div><h1>Góc luyện tập</h1></div></div>
+@{ ViewData["Title"] = "Góc luyện tập"; var resume = Model.Recent.FirstOrDefault(s => s.Status != SessionStatus.Completed); var average = Ui.Score(Model.AverageScore); var hasDelivery = Model.Progress.Any(x => x.WordCount.HasValue); var weak = Model.Skills.Take(3).ToList(); var hasMore = Model.Skills.Count > weak.Count || Model.Recommendations.Count > 0; var total = Math.Max(Model.TotalSessions, 1);
+   string Ratio(decimal value) => Math.Clamp(value, 0, 1).ToString("0.###", System.Globalization.CultureInfo.InvariantCulture); }
+<div class="page-heading"><div><h1>Góc luyện tập</h1></div>
+    <form asp-action="Index" method="get" class="dash-filter" aria-label="Lọc theo bối cảnh luyện">
+        <label asp-for="PositionId" class="visually-hidden">Vị trí</label><select asp-for="PositionId" class="form-select form-select-sm"><option value="">Tất cả vị trí</option>@foreach (var position in Model.Positions) { <option value="@position.Id">@position.Name</option> }</select>
+        <label asp-for="Language" class="visually-hidden">Ngôn ngữ</label><select asp-for="Language" class="form-select form-select-sm"><option value="">Cả hai ngôn ngữ</option>@foreach (var value in Enum.GetValues<InterviewLanguage>()) { <option value="@value">@Ui.Label(value)</option> }</select>
+        <label asp-for="Level" class="visually-hidden">Cấp độ</label><select asp-for="Level" class="form-select form-select-sm"><option value="">Cả hai cấp độ</option>@foreach (var value in Enum.GetValues<InterviewLevel>()) { <option value="@value">@value</option> }</select>
+        <button type="submit" class="btn btn-secondary btn-sm">Áp dụng bộ lọc</button>
+    </form>
+</div>
 @if (TempData["DashboardError"] is string error) { <div class="alert alert-warning" role="alert">@error</div> }
 
+<div class="bento">
 @* 1 · Việc nên làm tiếp: khối nổi nhất, một nút chính. *@
-<section class="dashboard-hero" aria-labelledby="nextPracticeHeading">
-    <div class="dashboard-hero-copy"><span class="eyebrow">Bước tiếp theo</span>
+<section class="bento-hero" aria-labelledby="nextPracticeHeading">
+    <div class="bento-hero-copy"><span class="eyebrow">Bước tiếp theo</span>
         @if (!ActiveAi.IsConfigured) {
             <h2 id="nextPracticeHeading">Kết nối AI để bắt đầu luyện tập</h2><p>Dán API key Gemini hoặc OpenAI trong Cài đặt AI, rồi tạo buổi luyện đầu tiên.</p>
         } else if (resume is not null) {
@@ -21,7 +30,7 @@
             </ol>
         }
     </div>
-    <div class="dashboard-hero-action">
+    <div class="bento-hero-action">
         @if (!ActiveAi.IsConfigured) {
             <a asp-controller="AiSettings" asp-action="Index" asp-route-returnUrl="/Interviews/Create" class="btn btn-primary">Kết nối AI <span class="btn-arrow" aria-hidden="true">→</span></a>
             @if (resume is not null) { <a asp-controller="Interviews" asp-action="Room" asp-route-id="@resume.Id" class="btn btn-secondary">Mở buổi đang dở</a> }
@@ -32,93 +41,94 @@
     </div>
 </section>
 
+@* 4 · Danh sách chi tiết. *@
+<section id="recent" class="bento-card bento-recent" aria-labelledby="recentHeading">
+    <div class="bento-head"><h2 id="recentHeading">Buổi gần đây</h2><a asp-action="History" class="bento-link">Lịch sử & so sánh <span class="btn-arrow" aria-hidden="true">→</span></a></div>
+    @if (Model.Recent.Count == 0) { <p class="text-muted mb-0">@(Model.HasAnySessions ? "Chưa có buổi trong bộ lọc này." : "Buổi luyện đầu tiên của bạn sẽ xuất hiện tại đây.")</p> }
+    else { var index = 0;
+        <ul class="recent-list">@foreach (var session in Model.Recent) { var band = Ui.Score(session.Evaluation?.OverallScore); var done = session.Status == SessionStatus.Completed; var tone = done ? "pill-ok" : session.Status == SessionStatus.ReadyForEvaluation ? "pill-warn" : "pill-off";
+            <li class="recent-item reveal" style="--i:@(index++)">
+                <span class="recent-score @(session.Evaluation is null ? "score-none" : $"score-{band.Band}")" aria-hidden="true">@(session.Evaluation?.OverallScore.ToString("0.0") ?? "—")</span>
+                <div class="recent-main"><strong>@session.Position.Name</strong><span class="session-meta">@session.Level · @Ui.Label(session.Language) · @Ui.Time(session.CreatedAt)</span>
+                    <span class="recent-state"><span class="pill @tone">@Ui.Label(session.Status)</span>@if (session.Evaluation is not null) { <span class="score-label score-@band.Band"><span class="visually-hidden">@session.Evaluation.OverallScore.ToString("0.0")/10 · </span>@band.Label@(session.Evaluation.IsProvisional ? " · Tạm thời" : "")</span> }</span></div>
+                <a asp-controller="Interviews" asp-action="@(done ? "Report" : "Room")" asp-route-id="@session.Id" class="recent-go" aria-label="@(done ? "Xem báo cáo" : "Tiếp tục buổi") @session.Position.Name" title="@(done ? "Xem báo cáo" : "Tiếp tục buổi")"><span aria-hidden="true">→</span></a>
+            </li> }</ul>
+    }
+</section>
+
 @* 2 · Số liệu tóm tắt: bộ lọc áp dụng cho cả trang. *@
-<section id="progress" class="page-section" aria-labelledby="progressTitle">
-    <div class="section-head"><h2 class="h4 mb-0" id="progressTitle">Tiến bộ</h2></div>
-    <form asp-action="Index" method="get" class="filter-bar mb-3" aria-label="Lọc theo bối cảnh luyện"><div class="row g-2 align-items-end">
-        <div class="col-sm-6 col-xl-3"><label asp-for="PositionId" class="form-label">Vị trí</label><select asp-for="PositionId" class="form-select form-select-sm"><option value="">Tất cả vị trí</option>@foreach (var position in Model.Positions) { <option value="@position.Id">@position.Name</option> }</select></div>
-        <div class="col-sm-6 col-xl-3"><label asp-for="Language" class="form-label">Ngôn ngữ</label><select asp-for="Language" class="form-select form-select-sm"><option value="">Cả hai ngôn ngữ</option>@foreach (var value in Enum.GetValues<InterviewLanguage>()) { <option value="@value">@Ui.Label(value)</option> }</select></div>
-        <div class="col-sm-6 col-xl-3"><label asp-for="Level" class="form-label">Cấp độ</label><select asp-for="Level" class="form-select form-select-sm"><option value="">Cả hai cấp độ</option>@foreach (var value in Enum.GetValues<InterviewLevel>()) { <option value="@value">@value</option> }</select></div>
-        <div class="col-sm-6 col-xl-3"><button type="submit" class="btn btn-secondary btn-sm w-100">Áp dụng bộ lọc</button></div>
-    </div></form>
-    <dl class="kpi-grid">
-        <div class="kpi reveal" style="--i:0"><dt>Buổi luyện</dt><dd><span class="kpi-value">@Model.TotalSessions</span><span class="kpi-unit">buổi</span></dd><dd class="kpi-hint">@Model.CompletedSessions buổi đã có báo cáo.</dd></div>
-        <div class="kpi reveal" style="--i:1"><dt>Buổi đầy đủ</dt><dd><span class="kpi-value">@Model.FullEvaluatedSessions</span><span class="kpi-unit">buổi</span></dd><dd class="kpi-hint">Trả lời đủ câu chính; dùng cho biểu đồ.</dd></div>
-        <div class="kpi reveal" style="--i:2"><dt>Điểm trung bình</dt><dd class="score-@average.Band"><span class="kpi-value">@(Model.AverageScore?.ToString("0.0") ?? "—")</span><span class="kpi-unit">/10</span>@if (Model.AverageScore.HasValue) { <span class="score-label">@average.Label</span> }</dd><dd class="kpi-hint">Tính trên các buổi đầy đủ.</dd></div>
-    </dl>
-    <div class="row g-4">
-        <div class="@(hasDelivery ? "col-xl-6" : "col-12")"><section class="card h-100" aria-labelledby="progressHeading"><div class="card-body">
-            <h3 id="progressHeading" class="h5">Điểm qua từng buổi</h3>
-            <p class="text-muted small">Tối đa 100 buổi đầy đủ gần nhất, mỗi đường là một bối cảnh.</p>
-            @if (Model.Progress.Count == 0) {
-                <div class="chart-empty"><p class="mb-0">Chưa có buổi đầy đủ để vẽ biểu đồ. Trả lời đủ mọi câu chính và tạo báo cáo cho một buổi.</p></div>
-            }
-            else {
-                <div class="chart-box" style="height:260px"><canvas id="scoreChart" aria-label="Biểu đồ điểm nội dung theo ngày, thang 0 đến 10" role="img"></canvas></div>
-                <details class="mt-3"><summary>Xem bảng số liệu</summary><div class="table-responsive mt-2"><table class="table table-sm"><thead><tr><th>Ngày (UTC+7)</th><th>Bối cảnh</th><th class="num">Điểm /10</th><th>Mức</th></tr></thead><tbody>@foreach (var point in Model.Progress) { var band = Ui.Score(point.Score); <tr><td><a asp-controller="Interviews" asp-action="Report" asp-route-id="@point.Id">@point.Date</a></td><td>@point.Position</td><td class="num">@point.Score.ToString("0.00")</td><td class="score-@band.Band">@band.Label</td></tr> }</tbody></table></div></details>
-            }
-        </div></section></div>
+<dl id="progress" class="bento-kpis">
+    <div class="bento-card kpi-card reveal" style="--i:0"><dt>Buổi luyện</dt><dd><span class="kpi-value">@Model.TotalSessions</span><span class="kpi-unit">buổi</span></dd><dd class="meter" style="--v:@Ratio((decimal)Model.CompletedSessions / total)"><i></i></dd><dd class="kpi-hint">@Model.CompletedSessions buổi đã có báo cáo.</dd></div>
+    <div class="bento-card kpi-card reveal" style="--i:1"><dt>Buổi đầy đủ</dt><dd><span class="kpi-value">@Model.FullEvaluatedSessions</span><span class="kpi-unit">buổi</span></dd><dd class="meter" style="--v:@Ratio((decimal)Model.FullEvaluatedSessions / total)"><i></i></dd><dd class="kpi-hint">Trả lời đủ câu chính; dùng cho biểu đồ.</dd></div>
+    <div class="bento-card kpi-card reveal" style="--i:2"><dt>Điểm trung bình</dt><dd class="score-@average.Band"><span class="kpi-value">@(Model.AverageScore?.ToString("0.0") ?? "—")</span><span class="kpi-unit">/10</span>@if (Model.AverageScore.HasValue) { <span class="score-label">@average.Label</span> }</dd><dd class="meter score-@average.Band" style="--v:@Ratio((Model.AverageScore ?? 0) / 10)"><i></i></dd><dd class="kpi-hint">Tính trên các buổi đầy đủ.</dd></div>
+</dl>
+
+<section class="bento-card bento-full bento-chart" aria-labelledby="chartHeading">
+    <div class="bento-head"><h2 id="chartHeading">Tiến bộ</h2>
         @if (hasDelivery) {
-        <div class="col-xl-6"><section class="card h-100" aria-labelledby="deliveryHeading"><div class="card-body"><div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2"><h3 id="deliveryHeading" class="h5 mb-0">Cách nói & độ dài câu trả lời</h3><div><label for="deliveryMetric" class="visually-hidden">Chỉ số cách nói</label><select id="deliveryMetric" class="form-select form-select-sm"><option value="wordsPerMinute">Tốc độ — từ/phút</option><option value="thinkingSeconds">Thời gian suy nghĩ — giây</option><option value="fillerCount">Từ đệm — trung bình/câu</option><option value="longPauseCount">Dừng dài — trung bình/câu</option><option value="wordCount">Độ dài — từ/câu</option></select></div></div><p class="text-muted small">Ước tính từ transcript; không tính vào điểm nội dung.</p><div class="chart-box" style="height:260px"><canvas id="deliveryChart" role="img" aria-label="Biểu đồ xu hướng chỉ số cách nói theo ngày"></canvas></div>
-            <details class="mt-3"><summary>Xem bảng số liệu</summary><div class="table-responsive mt-2"><table class="table table-sm"><thead><tr><th>Ngày (UTC+7)</th><th>Bối cảnh</th><th class="num">Từ/phút</th><th class="num">Nghĩ (giây)</th><th class="num">Từ đệm/câu</th><th class="num">Dừng dài/câu</th><th class="num">Từ/câu</th></tr></thead><tbody>@foreach (var point in Model.Progress) { <tr><td>@point.Date</td><td>@point.Position</td><td class="num">@(point.WordsPerMinute?.ToString("0.0") ?? "—")</td><td class="num">@(point.ThinkingSeconds?.ToString("0.0") ?? "—")</td><td class="num">@(point.FillerCount?.ToString("0.0") ?? "—")</td><td class="num">@(point.LongPauseCount?.ToString("0.0") ?? "—")</td><td class="num">@(point.WordCount?.ToString("0") ?? "—")</td></tr> }</tbody></table></div></details>
-        </div></section></div>
+            <fieldset class="seg"><legend class="visually-hidden">Biểu đồ hiển thị</legend><input type="radio" name="chartView" id="viewScore" checked /><label for="viewScore">Điểm</label><input type="radio" name="chartView" id="viewDelivery" /><label for="viewDelivery">Cách nói</label></fieldset>
         }
     </div>
+    <div class="chart-view" data-view="score">
+        <h3 class="h6">Điểm qua từng buổi</h3>
+        <p class="text-muted small">Tối đa 100 buổi đầy đủ gần nhất, mỗi đường là một bối cảnh.</p>
+        @if (Model.Progress.Count == 0) {
+            <div class="chart-empty"><p class="mb-0">Chưa có buổi đầy đủ để vẽ biểu đồ. Trả lời đủ mọi câu chính và tạo báo cáo cho một buổi.</p></div>
+        }
+        else {
+            <div class="chart-box" style="height:280px"><canvas id="scoreChart" aria-label="Biểu đồ điểm nội dung theo ngày, thang 0 đến 10" role="img"></canvas></div>
+            <details class="mt-3"><summary>Xem bảng số liệu</summary><div class="table-responsive mt-2"><table class="table table-sm"><thead><tr><th>Ngày (UTC+7)</th><th>Bối cảnh</th><th class="num">Điểm /10</th><th>Mức</th></tr></thead><tbody>@foreach (var point in Model.Progress) { var band = Ui.Score(point.Score); <tr><td><a asp-controller="Interviews" asp-action="Report" asp-route-id="@point.Id">@point.Date</a></td><td>@point.Position</td><td class="num">@point.Score.ToString("0.00")</td><td class="score-@band.Band">@band.Label</td></tr> }</tbody></table></div></details>
+        }
+    </div>
+    @if (hasDelivery) {
+    <div class="chart-view" data-view="delivery"><div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2"><h3 class="h6 mb-0">Cách nói & độ dài câu trả lời</h3><div><label for="deliveryMetric" class="visually-hidden">Chỉ số cách nói</label><select id="deliveryMetric" class="form-select form-select-sm"><option value="wordsPerMinute">Tốc độ — từ/phút</option><option value="thinkingSeconds">Thời gian suy nghĩ — giây</option><option value="fillerCount">Từ đệm — trung bình/câu</option><option value="longPauseCount">Dừng dài — trung bình/câu</option><option value="wordCount">Độ dài — từ/câu</option></select></div></div><p class="text-muted small">Ước tính từ transcript; không tính vào điểm nội dung.</p><div class="chart-box" style="height:280px"><canvas id="deliveryChart" role="img" aria-label="Biểu đồ xu hướng chỉ số cách nói theo ngày"></canvas></div>
+        <details class="mt-3"><summary>Xem bảng số liệu</summary><div class="table-responsive mt-2"><table class="table table-sm"><thead><tr><th>Ngày (UTC+7)</th><th>Bối cảnh</th><th class="num">Từ/phút</th><th class="num">Nghĩ (giây)</th><th class="num">Từ đệm/câu</th><th class="num">Dừng dài/câu</th><th class="num">Từ/câu</th></tr></thead><tbody>@foreach (var point in Model.Progress) { <tr><td>@point.Date</td><td>@point.Position</td><td class="num">@(point.WordsPerMinute?.ToString("0.0") ?? "—")</td><td class="num">@(point.ThinkingSeconds?.ToString("0.0") ?? "—")</td><td class="num">@(point.FillerCount?.ToString("0.0") ?? "—")</td><td class="num">@(point.LongPauseCount?.ToString("0.0") ?? "—")</td><td class="num">@(point.WordCount?.ToString("0") ?? "—")</td></tr> }</tbody></table></div></details>
+    </div>
+    }
 </section>
 
 @* 3 · Kỹ năng: ba chủ đề yếu nhất dẫn thẳng tới buổi luyện điểm yếu; bản đồ đầy đủ thu gọn bên dưới. *@
-<section id="practice" class="page-section card" aria-labelledby="practiceHeading"><div class="card-body">
-    <div class="section-head"><h2 id="practiceHeading" class="h4 mb-0">Luyện điểm yếu</h2>@if (Model.Skills.Count > 0) { <span class="small text-muted">@Model.Skills.Count chủ đề đã chấm</span> }</div>
+<section id="practice" class="bento-card @(weak.Count == 0 ? "bento-full" : "bento-span2")" aria-labelledby="practiceHeading">
+    <div class="bento-head"><h2 id="practiceHeading">Luyện điểm yếu</h2>@if (Model.Skills.Count > 0) { <span class="small text-muted">@Model.Skills.Count chủ đề đã chấm</span> }</div>
     @if (weak.Count == 0) {
         <p class="text-muted mb-0">Hoàn thành và tạo báo cáo cho một buổi để thấy điểm theo chủ đề.</p>
     } else {
-        <div class="practice-layout">
-            <div>
-                <h3 class="h6">Ưu tiên ôn</h3>
-                <ul class="skill-grid">@foreach (var skill in weak) { var band = Ui.Score(skill.Score); <li class="skill-chip"><span class="skill-name" title="@skill.Skill">@skill.Skill</span><span class="score-value score-@band.Band">@skill.Score.ToString("0.0")</span><span class="skill-meta"><span class="score-@band.Band">@band.Label</span> · @skill.AnswerCount lượt</span></li> }</ul>
-                <p class="small text-muted mt-3 mb-0">Mỗi chủ đề: dành 20 phút @(weak[0].Score < 5 ? "ôn khái niệm cốt lõi, viết hai ví dụ đúng và một lỗi thường gặp" : "bổ sung trường hợp biên và đánh đổi cho một ví dụ trong dự án của bạn"), rồi trả lời lại một câu trong 2 phút và so với phản hồi trước.</p>
-            </div>
-            <div class="practice-form">
-                <h3 class="h6">Tạo buổi 5 câu theo điểm yếu</h3>
-                @if (!ActiveAi.IsConfigured) {
-                    <p class="text-muted small mb-0">Cần kết nối AI để tạo buổi này — dùng nút ở khối Bước tiếp theo.</p>
-                } else {
-                <form asp-action="PracticeWeak" method="post"><input type="hidden" name="Practice.ConsentedProvider" value="@ActiveAi.Provider" />
-                    <div class="mb-2"><label asp-for="Practice.PositionId" class="form-label">Vị trí luyện</label><select asp-for="Practice.PositionId" class="form-select" required>@foreach (var position in Model.Positions) { <option value="@position.Id">@position.Name</option> }</select></div>
-                    <div class="row g-2"><div class="col-6"><label asp-for="Practice.Level" class="form-label">Cấp độ</label><select asp-for="Practice.Level" class="form-select">@foreach (var level in Enum.GetValues<InterviewLevel>()) { <option value="@level">@level</option> }</select></div>
-                    <div class="col-6"><label asp-for="Practice.Language" class="form-label">Ngôn ngữ</label><select asp-for="Practice.Language" class="form-select">@foreach (var language in Enum.GetValues<InterviewLanguage>()) { <option value="@language">@Ui.Label(language)</option> }</select></div></div>
-                    <div class="form-check my-3"><input asp-for="Practice.Consent" class="form-check-input" required /><label asp-for="Practice.Consent" class="form-check-label small">Tôi đồng ý gửi câu trả lời trong buổi luyện mới tới @ActiveAi.Provider để sinh câu hỏi và chấm điểm.</label></div>
-                    <button type="submit" class="btn btn-primary w-100">Luyện điểm yếu — 5 câu</button>
-                </form>
-                }
-            </div>
-        </div>
-        @if (Model.Skills.Count > weak.Count) {
-            <details class="practice-more"><summary>Bản đồ kỹ năng (@Model.Skills.Count chủ đề)</summary><p class="text-muted small mt-2">Điểm trung bình các lượt trả lời gắn chủ đề, gồm câu hỏi tiếp. Số lượt là lượng bằng chứng, không phải chứng nhận.</p>
-                <ul class="skill-grid">@foreach (var skill in Model.Skills) { var band = Ui.Score(skill.Score); <li class="skill-chip"><span class="skill-name" title="@skill.Skill">@skill.Skill</span><span class="score-value score-@band.Band">@skill.Score.ToString("0.0")</span><span class="skill-meta"><span class="score-@band.Band">@band.Label</span> · @skill.AnswerCount lượt</span></li> }</ul>
-            </details>
-        }
+        <h3 class="h6">Ưu tiên ôn</h3>
+        <ul class="capsule-bars">@foreach (var skill in weak) { var band = Ui.Score(skill.Score); <li class="score-@band.Band" title="@skill.Skill"><span class="score-value">@skill.Score.ToString("0.0")</span><span class="capsule" style="--v:@Ratio(skill.Score / 10)"><i></i></span><span class="skill-name">@skill.Skill</span><span class="skill-meta">@band.Label · @skill.AnswerCount lượt</span></li> }</ul>
+        <p class="small text-muted mt-3 mb-0">Mỗi chủ đề: dành 20 phút @(weak[0].Score < 5 ? "ôn khái niệm cốt lõi, viết hai ví dụ đúng và một lỗi thường gặp" : "bổ sung trường hợp biên và đánh đổi cho một ví dụ trong dự án của bạn"), rồi trả lời lại một câu trong 2 phút và so với phản hồi trước.</p>
+    }
+</section>
+@if (weak.Count > 0) {
+<section class="bento-card bento-span2 bento-practice" aria-labelledby="practiceFormHeading">
+    <h2 id="practiceFormHeading" class="bento-title">Tạo buổi 5 câu theo điểm yếu</h2>
+    @if (!ActiveAi.IsConfigured) {
+        <p class="text-muted small mb-0">Cần kết nối AI để tạo buổi này — dùng nút ở khối Bước tiếp theo.</p>
+    } else {
+    <form asp-action="PracticeWeak" method="post"><input type="hidden" name="Practice.ConsentedProvider" value="@ActiveAi.Provider" />
+        <div class="mb-2"><label asp-for="Practice.PositionId" class="form-label">Vị trí luyện</label><select asp-for="Practice.PositionId" class="form-select" required>@foreach (var position in Model.Positions) { <option value="@position.Id">@position.Name</option> }</select></div>
+        <div class="row g-2"><div class="col-6"><label asp-for="Practice.Level" class="form-label">Cấp độ</label><select asp-for="Practice.Level" class="form-select">@foreach (var level in Enum.GetValues<InterviewLevel>()) { <option value="@level">@level</option> }</select></div>
+        <div class="col-6"><label asp-for="Practice.Language" class="form-label">Ngôn ngữ</label><select asp-for="Practice.Language" class="form-select">@foreach (var language in Enum.GetValues<InterviewLanguage>()) { <option value="@language">@Ui.Label(language)</option> }</select></div></div>
+        <div class="form-check my-3"><input asp-for="Practice.Consent" class="form-check-input" required /><label asp-for="Practice.Consent" class="form-check-label small">Tôi đồng ý gửi câu trả lời trong buổi luyện mới tới @ActiveAi.Provider để sinh câu hỏi và chấm điểm.</label></div>
+        <button type="submit" class="btn btn-primary w-100">Luyện điểm yếu — 5 câu</button>
+    </form>
+    }
+</section>
+}
+@if (hasMore) {
+<div class="bento-card bento-full">
+    @if (Model.Skills.Count > weak.Count) {
+        <details class="practice-more"><summary>Bản đồ kỹ năng (@Model.Skills.Count chủ đề)</summary><p class="text-muted small mt-2">Điểm trung bình các lượt trả lời gắn chủ đề, gồm câu hỏi tiếp. Số lượt là lượng bằng chứng, không phải chứng nhận.</p>
+            <ul class="skill-grid">@foreach (var skill in Model.Skills) { var band = Ui.Score(skill.Score); <li class="skill-chip"><span class="skill-name" title="@skill.Skill">@skill.Skill</span><span class="score-value score-@band.Band">@skill.Score.ToString("0.0")</span><span class="skill-meta"><span class="score-@band.Band">@band.Label</span> · @skill.AnswerCount lượt</span></li> }</ul>
+        </details>
     }
     @if (Model.Recommendations.Count > 0) {
         <details class="practice-more"><summary>Câu hỏi trong ngân hàng nên ôn (@Model.Recommendations.Count)</summary>
             <div class="skill-grid mt-3">@foreach (var question in Model.Recommendations) { <div class="skill-cell"><p class="small text-muted mb-1">#@question.Id · @question.Position · @question.Level · @Ui.Label(question.Language) · @Ui.Label(question.Kind)</p><p class="mb-2">@question.Content</p><div class="d-flex flex-wrap gap-1">@foreach (var tag in question.Skills) { <span class="tag">@tag</span> }</div></div> }</div>
         </details>
     }
-</div></section>
-
-@* 4 · Danh sách chi tiết. *@
-<section id="recent" class="page-section" aria-labelledby="recentHeading">
-    <div class="section-head"><h2 id="recentHeading" class="h4 mb-0">Buổi gần đây</h2><a asp-action="History" class="btn btn-secondary btn-sm">Toàn bộ lịch sử & so sánh <span class="btn-arrow" aria-hidden="true">→</span></a></div>
-    @if (Model.Recent.Count == 0) { <p class="text-muted">@(Model.HasAnySessions ? "Chưa có buổi trong bộ lọc này." : "Buổi luyện đầu tiên của bạn sẽ xuất hiện tại đây.")</p> }
-    else { var index = 0;
-        <ul class="session-list">@foreach (var session in Model.Recent) { var band = Ui.Score(session.Evaluation?.OverallScore); var done = session.Status == SessionStatus.Completed; var tone = done ? "pill-ok" : session.Status == SessionStatus.ReadyForEvaluation ? "pill-warn" : "pill-off";
-            <li class="reveal" style="--i:@(index++)">
-                <div class="session-main"><div class="session-title"><strong>@session.Position.Name</strong><span class="pill @tone">@Ui.Label(session.Status)</span></div><span class="session-meta">@session.Level · @Ui.Label(session.Language) · @Ui.Time(session.CreatedAt)</span></div>
-                <div class="session-score">@if (session.Evaluation is not null) { <span class="score-line score-@band.Band"><span class="score-value">@session.Evaluation.OverallScore.ToString("0.0")</span><span class="kpi-unit">/10</span><span class="score-label">@band.Label@(session.Evaluation.IsProvisional ? " · Tạm thời" : "")</span></span> } else { <span class="text-muted small">Chưa có điểm</span> }</div>
-                <a asp-controller="Interviews" asp-action="@(done ? "Report" : "Room")" asp-route-id="@session.Id" class="btn btn-sm btn-secondary">@(done ? "Xem báo cáo" : "Tiếp tục buổi")</a>
-            </li> }</ul>
-    }
-</section>
+</div>
+}
+</div>
 @section Scripts {
     <script id="progressData" type="application/json">@Html.Raw(AiPrompts.Json(Model.Progress))</script>
     <script>

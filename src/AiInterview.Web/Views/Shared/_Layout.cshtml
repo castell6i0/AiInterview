@@ -16,7 +16,7 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="color-scheme" content="dark" />
+    <meta name="color-scheme" content="dark light" />
     <meta name="description" content="Luyện phỏng vấn IT và theo dõi tiến bộ của bạn." />
     <title>@ViewData["Title"] · InterviewLab</title>
     <link rel="icon" type="image/svg+xml" href="~/favicon.svg" />
@@ -25,11 +25,16 @@
     <link rel="preload" href="~/fonts/ibm-plex-mono-400-latin.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="~/lib/bootstrap/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
-    <script>try{var c=document.documentElement.classList;c.add("js");if(localStorage.getItem("sidebar")==="collapsed")c.add("sidebar-collapsed");if(localStorage.getItem("effects")==="off")c.add("motion-off")}catch(e){}</script>
+    <script>try{var d=document.documentElement,c=d.classList;c.add("js");if(localStorage.getItem("sidebar")!=="open")c.add("sidebar-collapsed");if(localStorage.getItem("effects")==="off")c.add("motion-off");if(localStorage.getItem("theme")==="light")d.setAttribute("data-bs-theme","light")}catch(e){}</script>
     @if (controller == "Account")
     {
         @* Login ⇄ Register: tag the page transition so the card glitches across (css: auth-swap). Must run before first render. *@
         <script>addEventListener("pagereveal",function(e){var f=self.navigation&&navigation.activation&&navigation.activation.from,r=/^\/account\/(login|register)$/,a,b;if(!e.viewTransition||!f)return;a=new URL(f.url).pathname.toLowerCase();b=location.pathname.toLowerCase();if(a!==b&&r.test(a)&&r.test(b))e.viewTransition.types.add("auth-swap")})</script>
+    }
+    @if (signedIn)
+    {
+        <link rel="expect" href="#main" blocking="render" />
+        <script>addEventListener("pagereveal",function(e){var d=document.documentElement,a=self.navigation&&navigation.activation,h=null,m,r,x,y,w,f,s,t;try{h=sessionStorage.getItem("login-held");sessionStorage.removeItem("login-held")}catch(n){}if(!e.viewTransition||!a||!a.from||d.classList.contains("motion-off"))return;if(!/^\/account\/login$/i.test(new URL(a.from.url).pathname)){t=document.querySelector(".header-title");s=t&&t.textContent.normalize();if(!s)return;t.textContent="";Array.from(s).forEach(function(c,i){var n=document.createElement("span");n.textContent=c;n.style.setProperty("--i",i);t.append(n)});t.addEventListener("animationend",function o(n){if(n.pseudoElement!=="::after")return;t.removeEventListener("animationend",o);t.textContent=s;d.classList.remove("vt-page")});d.classList.add("vt-page","vt-calm");return}if(a.navigationType!=="push"&&a.navigationType!=="replace")return;m=matchMedia("(max-width: 767px)").matches?document.getElementById("menuToggle"):document.querySelector("#appNav .brand-mark");r=m.getBoundingClientRect();x=r.left+r.width/2;y=r.top+r.height/2;w=innerWidth;s=d.style;s.setProperty("--wx",x+"px");s.setProperty("--wy",y+"px");s.setProperty("--wr",Math.hypot(Math.max(x,w-x),Math.max(y,innerHeight-y))+"px");s.setProperty("--lx",x-36+"px");s.setProperty("--ly",y-36+"px");s.setProperty("--ldx",w/2-x+"px");s.setProperty("--ldy",innerHeight/2-y+"px");f=document.createElement("span");f.className="login-fly";f.innerHTML='<span class="brand-mark">il</span><span class="login-fly-name">InterviewLab<span class="brand-dot">.</span></span>';document.body.append(f);d.classList.add("vt-login",h?"is-held":"is-pop");e.viewTransition.finished.finally(function(){d.classList.remove("vt-login","is-held","is-pop");f.remove()})})</script>
     }
 </head>
 <body class="@(signedIn ? "workspace" : "public-page")" data-bg="@background">
@@ -52,6 +57,8 @@
     <symbol id="i-help" viewBox="0 0 24 24"><path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2zM22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z" /></symbol>
     <symbol id="i-data" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></symbol>
     <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" /></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" /></symbol>
     <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16" /></symbol>
     <symbol id="i-terminal" viewBox="0 0 24 24"><path d="M4 17l6-5-6-5M12 19h8" /></symbol>
     <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></symbol>
@@ -113,7 +120,7 @@
         <header class="app-header">
             <button class="btn btn-sm btn-secondary mobile-menu" type="button" aria-label="Mở hoặc đóng menu điều hướng" aria-expanded="false" aria-controls="appNav" id="menuToggle"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-menu" /></svg></button>
             <div class="header-path"><span class="header-context">@(User.IsInRole(Roles.Admin) ? "Không gian quản lí" : User.IsInRole(Roles.Lecturer) ? "Không gian giảng dạy" : "Không gian học tập")</span><strong class="header-title">@(ViewData["Heading"] ?? ViewData["Title"])</strong></div>
-            <button class="fx-switch" type="button" id="bgToggle" role="switch" aria-checked="true" aria-label="Hiệu ứng" title="Bật/tắt nền chuyển động và hiệu ứng" hidden><span class="fx-track" aria-hidden="true"></span></button>
+            <div class="header-tools"><button class="fx-switch" type="button" id="bgToggle" role="switch" aria-checked="true" aria-label="Hiệu ứng" title="Bật/tắt nền chuyển động và hiệu ứng" hidden><span class="fx-track" aria-hidden="true"></span></button><button class="icon-btn theme-toggle" type="button" id="themeToggle" aria-pressed="false" aria-label="Nền sáng" title="Đổi nền sáng / tối" hidden><svg class="icon theme-sun" aria-hidden="true" focusable="false"><use href="#i-sun" /></svg><svg class="icon theme-moon" aria-hidden="true" focusable="false"><use href="#i-moon" /></svg></button></div>
         </header>
         <main id="main" class="page-content">
             @if (TempData["Message"] is string message) { <div class="alert alert-info" role="status">@message</div> }
@@ -125,7 +132,7 @@ else
 {
     <header class="public-header container">
         <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">il</span>InterviewLab<span class="brand-dot" aria-hidden="true">.</span></a>
-        <nav class="d-flex flex-wrap align-items-center gap-2" aria-label="Hướng dẫn và tài khoản"><button class="fx-switch" type="button" id="bgToggle" role="switch" aria-checked="true" aria-label="Hiệu ứng" title="Bật/tắt nền chuyển động và hiệu ứng" hidden><span class="fx-track" aria-hidden="true"></span></button><a class="btn btn-secondary btn-sm" href="/Home/Help" aria-current="@Current(controller == "Home" && action == "Help")">Hướng dẫn</a>@if (controller == "Home" && action == "Index") {<a class="btn btn-secondary btn-sm" href="/Home/Privacy">Dữ liệu &amp; quyền riêng tư</a>}<a class="header-link" href="/Account/Login" aria-current="@Current(controller == "Account" && action == "Login")">Đăng nhập</a><a class="btn btn-primary btn-sm" href="/Account/Register">Bắt đầu luyện tập →</a></nav>
+        <nav class="d-flex flex-wrap align-items-center gap-2" aria-label="Hướng dẫn và tài khoản"><button class="fx-switch" type="button" id="bgToggle" role="switch" aria-checked="true" aria-label="Hiệu ứng" title="Bật/tắt nền chuyển động và hiệu ứng" hidden><span class="fx-track" aria-hidden="true"></span></button><button class="icon-btn theme-toggle" type="button" id="themeToggle" aria-pressed="false" aria-label="Nền sáng" title="Đổi nền sáng / tối" hidden><svg class="icon theme-sun" aria-hidden="true" focusable="false"><use href="#i-sun" /></svg><svg class="icon theme-moon" aria-hidden="true" focusable="false"><use href="#i-moon" /></svg></button><a class="icon-btn" href="/Home/Help" aria-current="@Current(controller == "Home" && action == "Help")" aria-label="Hướng dẫn" title="Hướng dẫn"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-help" /></svg></a>@if (controller == "Home" && action == "Index") {<a class="icon-btn" href="/Home/Privacy" aria-label="Dữ liệu &amp; quyền riêng tư" title="Dữ liệu &amp; quyền riêng tư"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-data" /></svg></a>}<a class="header-link" href="/Account/Login" aria-current="@Current(controller == "Account" && action == "Login")">Đăng nhập</a><a class="btn btn-primary btn-sm" href="/Account/Register">Bắt đầu luyện tập →</a></nav>
     </header>
     <main id="main">@RenderBody()</main>
 }

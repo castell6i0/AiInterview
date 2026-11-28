@@ -34,7 +34,7 @@
                         @* One real input over 6 display boxes: per-box inputs break with Vietnamese IMEs (one key filled every box). *@
                         <input class="otp-input" name="code" inputmode="numeric" maxlength="6" autocomplete="one-time-code" aria-label="Mã 6 chữ số" />
                         @for (var i = 0; i < 6; i++) { <span class="otp-digit" aria-hidden="true"></span> }
-                        <span class="otp-spinner" aria-hidden="true"></span>
+                        <span class="otp-logo" aria-hidden="true"><span class="brand-mark">il</span></span>
                     </div>
                     <p class="otp-error" role="alert"></p>
                     <button type="button" class="btn btn-secondary btn-sm" data-otp-resend>Gửi lại mã</button>
