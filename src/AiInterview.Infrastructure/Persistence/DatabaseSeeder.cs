@@ -116,7 +116,7 @@ public static class DatabaseSeeder
             }
         await db.SaveChangesAsync();
 
-        var existing = await db.Questions.Include(x => x.Tags).ToListAsync();
+        var existing = await db.Questions.Where(x => x.ClassId == null).Include(x => x.Tags).ToListAsync();
         foreach (var item in SeedQuestions.Items)
         {
             var position = positions.Single(x => x.Name.Equals(SeedQuestions.Positions[item.PositionIndex].Name, StringComparison.OrdinalIgnoreCase));

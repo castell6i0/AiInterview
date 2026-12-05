@@ -76,9 +76,13 @@ public sealed class LecturerService(AppDbContext db)
             .Where(s => s.StudentId == studentId).OrderByDescending(s => s.CreatedAt).ToListAsync();
         PopulateSummary(student, sessions);
         var sessionIds = sessions.Select(s => s.Id).ToArray();
+        var latest = ProgressService.Ordered(sessions).LastOrDefault();
         return new LecturerStudentVm
         {
             Class = classroom, Student = student, Sessions = sessions,
+            Weak = await ProgressService.WeakStatsAsync(db, studentId, default),
+            Latest = latest is null ? null : await ProgressService.CompareAsync(db, latest.Id, default),
+            Previous = ProgressService.Previous(sessions),
             Comments = await db.LecturerComments.AsNoTracking().Where(c => c.ClassId == classId && c.LecturerId == lecturerId && sessionIds.Contains(c.SessionId))
                 .OrderByDescending(c => c.CreatedAt).ToListAsync()
         };

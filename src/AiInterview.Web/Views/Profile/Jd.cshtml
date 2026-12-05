@@ -1,9 +1,9 @@
 @model JdDetailModel
-@{ ViewData["Title"] = "JD & khoảng trống kỹ năng"; }
+@{ ViewData["Title"] = "JD & khoảng trống kỹ năng"; var aiBlocked = Model.Ai.Access is AiAccess.Unavailable or AiAccess.EmailUnconfirmed; var selectedCv = int.TryParse(Context.Request.Query["cvId"], out var cvId) ? cvId : Model.Jd.ComparedCvId; }
 <a asp-action="Index" class="btn btn-secondary btn-back"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-back" /></svg>Hồ sơ & mục tiêu</a>
-<div class="page-heading"><div><h1>@Model.Jd.Title</h1><p>@Model.Jd.Company · @Ui.Time(Model.Jd.CreatedAt) (UTC+7)</p></div><a asp-controller="Interviews" asp-action="Create" asp-route-jobDescriptionId="@Model.Jd.Id" asp-route-cvProfileId="@Model.Jd.ComparedCvId" asp-route-kind="JobDescription" class="btn btn-primary">Luyện bám JD này</a></div>
+<div class="page-heading"><div><h1>@Model.Jd.Title</h1><p>@Model.Jd.Company · @Ui.Time(Model.Jd.CreatedAt) (UTC+7)</p></div><a asp-controller="Interviews" asp-action="Create" asp-route-jobDescriptionId="@Model.Jd.Id" asp-route-kind="JobDescription" class="btn btn-primary">Luyện bám JD này</a></div>
 @await Html.PartialAsync("_Messages")
-@if (TempData["ProfileAiSettingsNeeded"] is true) { <p class="mb-4"><a asp-controller="AiSettings" asp-action="Index" asp-route-returnUrl="@Url.Action("Jd", "Profile", new { id = Model.Jd.Id })" class="btn btn-secondary">Sửa kết nối AI rồi quay lại JD này →</a></p> }
+<partial name="_AiNotice" model="Model.Ai" />
 <div class="row g-4">
     <section class="col-lg-5"><div class="card"><div class="card-body p-4">
         <h2 class="h4">CV đáp ứng những gì?</h2>
@@ -17,13 +17,10 @@
         @if (Model.Cvs.Count == 0) { <a asp-action="Index" class="btn btn-secondary">Tải CV trước khi so sánh</a> }
         else {
             <form asp-action="CompareGap" method="post" class="mt-4">
-                <input type="hidden" name="ConsentedProvider" value="@ActiveAi.Provider" />
                 <input type="hidden" name="JdId" value="@Model.Jd.Id" /><label for="CvId" class="form-label">CV dùng để so sánh</label>
-                <select name="CvId" id="CvId" class="form-select mb-3" required><option value="">Chọn CV</option>@foreach (var cv in Model.Cvs) { <option value="@cv.Id" selected="@(cv.Id == Model.Jd.ComparedCvId)">@cv.FileName · #@cv.Id</option> }</select>
-                <div class="form-check mb-3"><input type="checkbox" name="Consent" value="true" id="gapConsent" class="form-check-input" required /><label for="gapConsent" class="form-check-label">Tôi đồng ý gửi CV đã chọn và JD này tới @ActiveAi.Provider để so sánh.</label></div>
-                <button class="btn btn-primary" type="submit" disabled="@(!Model.AiConfigured)">@(Model.Gap is null ? "Tìm khoảng trống kỹ năng" : "So sánh lại")</button>
+                <select name="CvId" id="CvId" class="form-select mb-3" required><option value="">Chọn CV</option>@foreach (var cv in Model.Cvs) { <option value="@cv.Id" selected="@(cv.Id == selectedCv)">@cv.FileName · #@cv.Id</option> }</select>
+                <button class="btn btn-primary" type="submit" disabled="@aiBlocked" aria-describedby="@(aiBlocked ? "aiNotice" : null)">@(Model.Gap is null ? "Tìm khoảng trống kỹ năng" : "So sánh lại")</button>
             </form>
-            @if (!Model.AiConfigured) { <div class="mt-3"><p class="text-warning">@ActiveAi.Provider chưa được kết nối; CV/JD vẫn được giữ.</p><div class="support-actions"><a asp-controller="AiSettings" asp-action="Index" asp-route-returnUrl="@Url.Action("Jd", "Profile", new { id = Model.Jd.Id })" class="btn btn-secondary btn-sm">Mở Cài đặt AI để nhập key →</a></div></div> }
         }
     </div></div></section>
     <section class="col-lg-7"><div class="card"><div class="card-body p-4"><h2 class="h4">Nội dung tuyển dụng</h2>

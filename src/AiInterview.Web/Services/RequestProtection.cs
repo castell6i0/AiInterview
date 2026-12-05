@@ -24,10 +24,10 @@ public sealed class RequestProtectionOptions
     public Dictionary<string, RequestLimitRule> Policies { get; set; } = new(StringComparer.OrdinalIgnoreCase)
     {
         ["auth"] = new(20, 60), ["email"] = new(3, 300), ["confirm-email"] = new(10, 60),
-        ["ai-settings"] = new(10, 60), ["ai-stream"] = new(10, 60), ["upload-cv"] = new(5, 600),
+        ["ai-stream"] = new(10, 60), ["upload-cv"] = new(5, 600),
         ["answer"] = new(30, 60), ["draft"] = new(120, 60), ["class-join"] = new(5, 60),
         ["admin-write"] = new(60, 60), ["global"] = new(300, 60),
-        ["ai-analysis"] = new(10, 60), ["session-create"] = new(10, 60)
+        ["ai-analysis"] = new(10, 60), ["session-create"] = new(10, 60), ["practice"] = new(10, 60), ["ai-consent"] = new(5, 60)
     };
     public bool StreamConcurrencyEnabled { get; set; } = true;
     public int StreamConcurrencyLimit { get; set; } = 2;
@@ -59,13 +59,14 @@ public static class RequestProtection
         {
             ("Account", "Login" or "Register" or "VerifyCode") => "auth",
             ("Account", "ResendConfirmation" or "ResendCode") => "email",
-            ("AiSettings", _) => "ai-settings",
             ("Interviews", "Stream") => "ai-stream",
             ("Interviews", "Answer") => "answer",
             ("Interviews", "Draft") => "draft",
-            ("Interviews", "Create") or ("Dashboard", "PracticeWeak") => "session-create",
+            ("Interviews", "Create" or "Cv") => "session-create",
             ("Profile", "Upload") => "upload-cv",
             ("Profile", "AnalyzeCv" or "CompareGap") => "ai-analysis",
+            ("Practice", "Submit") => "practice",
+            ("AiConsent", "Index") => "ai-consent",
             ("Classes", "Join") => "class-join",
             ("Admin" or "Lecturer", _) => "admin-write",
             _ => null

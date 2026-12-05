@@ -33,7 +33,7 @@ public sealed class AiRequestLimiter(IOptionsMonitor<AiQuotaOptions>? configured
         {
             var current = activeSystemCalls.GetValueOrDefault(userId);
             if (current >= policy.SystemMaxConcurrentRequests)
-                throw new AiServiceException("system_concurrency", "Bạn đang có nhiều lượt AI xử lý cùng lúc. Hãy chờ lượt hiện tại hoàn tất rồi thử lại.");
+                throw new AiServiceException("system_concurrency", "Đang có lượt AI khác của bạn chưa xong. Chờ lượt đó hoàn tất rồi thử lại.");
             activeSystemCalls[userId] = current + 1;
         }
         return new Lease(() =>
@@ -56,7 +56,7 @@ public sealed class AiRequestLimiter(IOptionsMonitor<AiQuotaOptions>? configured
         var minuteAgo = now.AddMinutes(-1);
         var charged = db.AiRequestLogs.Where(x => x.UserId == request.UserId && x.Status != "cancelled_before_send");
         if (await charged.CountAsync(x => x.CreatedAt >= minuteAgo, ct) >= maxPerMinute)
-            throw new AiServiceException("rate_limit", "Bạn đã đạt giới hạn lượt gọi AI trong một phút. Vui lòng chờ một phút rồi tiếp tục.");
+            throw new AiServiceException("rate_limit", "Bạn đã đạt giới hạn lượt AI trong một phút. Chờ một phút rồi thử lại.");
         if (systemKey)
         {
             var policy = Policy; // re-read for every retry; emergency switch is not a request snapshot
@@ -65,9 +65,9 @@ public sealed class AiRequestLimiter(IOptionsMonitor<AiQuotaOptions>? configured
             var startMonth = new DateTimeOffset(now.Year, now.Month, 1, 0, 0, 0, TimeSpan.Zero);
             var shared = charged.Where(x => x.KeySource == "System");
             if (await shared.CountAsync(x => x.CreatedAt >= startDay, ct) >= policy.SystemRequestsPerDay)
-                throw new AiServiceException("system_quota_daily", "Bạn đã dùng hết lượt AI hệ thống hôm nay (ngày UTC, đặt lại lúc 07:00 giờ Việt Nam). Hãy thêm key cá nhân trong Cài đặt AI hoặc quay lại ngày mai.");
+                throw new AiServiceException("system_quota_daily", "Bạn đã dùng hết lượt AI hôm nay. Lượt mới có lúc 07:00 giờ Việt Nam.");
             if (policy.SystemRequestsPerMonth > 0 && await shared.CountAsync(x => x.CreatedAt >= startMonth, ct) >= policy.SystemRequestsPerMonth)
-                throw new AiServiceException("system_quota_monthly", "Bạn đã dùng hết lượt AI hệ thống trong tháng UTC. Hãy thêm key cá nhân trong Cài đặt AI hoặc liên hệ quản trị viên.");
+                throw new AiServiceException("system_quota_monthly", "Bạn đã dùng hết lượt AI tháng này. Liên hệ quản trị viên nếu cần thêm.");
         }
         var log = new AiRequestLog
         {
@@ -99,27 +99,25 @@ public sealed class AiRequestLimiter(IOptionsMonitor<AiQuotaOptions>? configured
     {
         if (!policy.SystemKeyEnabled) throw Disabled();
         var user = await db.Users.AsNoTracking().Where(x => x.Id == userId)
-            .Select(x => new { x.EmailConfirmed, x.LockoutEnabled, x.LockoutEnd }).SingleOrDefaultAsync(ct);
+            .Select(x => new { x.EmailConfirmed, x.EmailConfirmationRequired, x.LockoutEnabled, x.LockoutEnd }).SingleOrDefaultAsync(ct);
         if (user is null) throw new AiServiceException("authentication_required", "Hãy đăng nhập trước khi sử dụng AI.");
         if (user.LockoutEnabled && user.LockoutEnd > now)
             throw new AiServiceException("account_locked", "Tài khoản đang tạm khóa. Hãy liên hệ quản trị viên.");
-        if (policy.RequireConfirmedEmail && !user.EmailConfirmed)
-            throw new AiServiceException("email_unconfirmed", "Hãy xác nhận email để dùng AI hệ thống. Bạn vẫn có thể thêm key cá nhân tại Cài đặt AI.");
+        if (policy.RequireConfirmedEmail && user.EmailConfirmationRequired && !user.EmailConfirmed)
+            throw new AiServiceException("email_unconfirmed", "Xác nhận email để dùng AI.");
     }
 
     public static AiServiceException DescribeProviderError(AiServiceException error, bool systemKey)
     {
         if (error.Code is "authentication" or "unauthorized" or "invalid_key" or "forbidden")
-            return new(error.Code, systemKey
-                ? "Kết nối AI hệ thống chưa dùng được. Hãy liên hệ quản trị viên hoặc thêm key cá nhân trong Cài đặt AI."
-                : "Key AI cá nhân không được chấp nhận hoặc thiếu quyền. Hãy kiểm tra và lưu lại key trong Cài đặt AI.");
+            return new(error.Code, "AI chưa sẵn sàng. Hãy liên hệ quản trị viên.");
         if (systemKey && error.Code is "quota" or "quota_daily" or "quota_exhausted" or "unavailable")
-            return new(error.Code, "Dịch vụ AI hệ thống đang quá tải hoặc hết quota. Vui lòng thử lại sau, liên hệ quản trị viên hoặc thêm key cá nhân.");
+            return new(error.Code, "Dịch vụ AI đang quá tải hoặc hết quota. Vui lòng thử lại sau hoặc liên hệ quản trị viên.");
         return error;
     }
 
     private static AiServiceException Disabled() => new("system_disabled",
-        "AI hệ thống đang tạm tắt. Hãy thêm key cá nhân trong Cài đặt AI hoặc liên hệ quản trị viên.");
+        "AI chưa sẵn sàng. Hãy liên hệ quản trị viên.");
 
     private sealed class Lease(Action release) : IDisposable
     {

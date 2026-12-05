@@ -113,7 +113,7 @@ public sealed class AccountController(UserManager<ApplicationUser> users, SignIn
             SetConfirmationMessage(address, AccountMailResult.NotNeeded);
             return RedirectToAction(nameof(CheckEmail));
         }
-        TempData["Message"] = "Yêu cầu đăng ký đã được tiếp nhận. Bạn có thể đăng nhập bằng thông tin tài khoản của mình. Website chưa bật xác minh email; email mới chưa được xác minh nên chỉ dùng được key AI cá nhân.";
+        TempData["Message"] = "Yêu cầu đăng ký đã được tiếp nhận. Bạn có thể đăng nhập bằng thông tin tài khoản của mình. Website chưa bật xác minh email; email mới chưa được xác minh nên chưa dùng được AI.";
         return RedirectToAction(nameof(Login));
     }
 

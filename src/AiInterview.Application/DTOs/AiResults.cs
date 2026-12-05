@@ -21,6 +21,7 @@ public sealed class QuestionResult
     public bool Finished { get; set; }
     public bool IsCoding { get; set; }
     public string CodeLanguage { get; set; } = "";
+    public string CvKeyword { get; set; } = "";
 }
 public sealed class CriterionResult
 {

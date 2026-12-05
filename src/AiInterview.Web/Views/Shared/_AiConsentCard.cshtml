@@ -1,0 +1,20 @@
+@model AiConsentPageModel
+<section class="card form-narrow" aria-labelledby="aiConsentHeading"><div class="card-body">
+    <h2 id="aiConsentHeading" class="h4">@(Model.PreviousProvider is null ? $"Gửi dữ liệu cho {Model.Provider}" : $"Hệ thống đã đổi sang {Model.Provider}")</h2>
+    @if (Model.PreviousProvider is not null) { <p>Trước đây bạn đồng ý gửi dữ liệu cho @Model.PreviousProvider. Đọc lại và đồng ý để tiếp tục với @Model.Provider.</p> }
+    <p>InterviewLab dùng @Model.Provider để tạo câu hỏi và chấm điểm. Khi bạn dùng AI, các dữ liệu sau được gửi tới @Model.Provider:</p>
+    <ul>
+        <li>CV và phần phân tích CV, khi bạn phân tích CV, phỏng vấn theo CV hoặc so sánh với JD</li>
+        <li>Tin tuyển dụng (JD) bạn chọn</li>
+        <li>Câu hỏi và câu trả lời của bạn</li>
+    </ul>
+    <p>Chỉ hỏi một lần. Nếu hệ thống đổi sang nhà cung cấp khác, bạn sẽ được hỏi lại. Xem <a href="/Home/Privacy">Dữ liệu của bạn</a>.</p>
+    <form asp-controller="AiConsent" asp-action="Index" method="post">
+        <input type="hidden" name="provider" value="@Model.Provider" />
+        <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
+        <div class="support-action-row">
+            <button class="btn btn-primary" type="submit">Đồng ý gửi dữ liệu cho @Model.Provider</button>
+            <a class="btn btn-secondary" href="@Model.ReturnUrl">Để sau</a>
+        </div>
+    </form>
+</div></section>

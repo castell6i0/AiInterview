@@ -23,13 +23,13 @@ public sealed class OpenAiService(HttpClient http, DbContextOptions<AppDbContext
     public async Task<T> GenerateAsync<T>(AiRequest request, Func<T, string?> validate,
         Func<string, Task>? onText = null, CancellationToken cancellationToken = default)
     {
-        if (!IsConfigured) throw new AiServiceException("not_configured", "Chưa có API key OpenAI dùng được. Mở Cài đặt AI để nhập key hoặc chọn cấu hình hệ thống.");
+        if (!IsConfigured) throw new AiServiceException("not_configured", "AI chưa sẵn sàng. Hãy liên hệ quản trị viên.");
         if (!Regex.IsMatch(Model ?? "", @"\A[a-zA-Z0-9][a-zA-Z0-9._-]{0,99}\z")
             || options.ApiKey.Any(char.IsControl)
             || options.MaxRequestsPerMinute < 1 || options.MaxRequestsPerMinute > 1000
             || options.TimeoutSeconds < 10 || options.TimeoutSeconds > 300 || options.MaxRetries is < 0 or > 3
             || options.MaxOutputTokens is < 256 or > 65536)
-            throw new AiServiceException("configuration", "Kết nối OpenAI chưa sẵn sàng. Mở Cài đặt AI để kiểm tra kết nối; nếu vẫn lỗi, hãy liên hệ quản trị viên.");
+            throw new AiServiceException("configuration", "AI chưa sẵn sàng. Hãy liên hệ quản trị viên.");
         if (string.IsNullOrWhiteSpace(request.UserId) || !Regex.IsMatch(request.Operation, @"\A[a-zA-Z0-9_.:-]{1,80}\z"))
             throw new ArgumentException("AI request requires a user and a non-sensitive operation identifier.", nameof(request));
 

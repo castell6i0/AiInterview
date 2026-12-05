@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Security.Claims;
 using System.Threading.RateLimiting;
 using AiInterview.Application.Interfaces;
 using AiInterview.Application.Services;
@@ -64,20 +63,15 @@ builder.Services.AddHttpClient(nameof(GeminiAiService), client => client.Timeout
     .RedactLoggedHeaders(["x-goog-api-key"]);
 builder.Services.AddHttpClient(nameof(OpenAiService), client => client.Timeout = Timeout.InfiniteTimeSpan)
     .RedactLoggedHeaders(["Authorization"]);
-builder.Services.AddHttpClient("AiConnectionCheck", client => client.Timeout = TimeSpan.FromSeconds(45))
-    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
-    .RedactLoggedHeaders(["Authorization", "x-goog-api-key"]);
-builder.Services.AddScoped<UserAiSettingsService>();
 builder.Services.AddScoped<CurrentUserAiConfiguration>();
-builder.Services.AddScoped(services => new AiConnectionCheckService(
-    services.GetRequiredService<IHttpClientFactory>(), services.GetRequiredService<CurrentUserAiConfiguration>(),
-    services.GetRequiredService<DbContextOptions<AppDbContext>>(), services.GetRequiredService<AiRequestLimiter>()));
 builder.Services.AddScoped<IAiService>(services => services.GetRequiredService<CurrentUserAiConfiguration>().CreateService(
     services.GetRequiredService<IHttpClientFactory>(), services.GetRequiredService<DbContextOptions<AppDbContext>>(),
     services.GetRequiredService<AiRequestLimiter>()));
+builder.Services.AddScoped<AiConsentService>();
 builder.Services.AddScoped<ICvTextExtractor, CvTextExtractor>();
 builder.Services.AddScoped<IDeliveryAnalyticsService, DeliveryAnalyticsService>();
 builder.Services.AddScoped<InterviewService>();
+builder.Services.AddScoped<WeakPracticeService>();
 builder.Services.AddScoped<ProfileService>();
 builder.Services.AddScoped<DashboardService>();
 builder.Services.AddScoped<LecturerService>();
@@ -117,12 +111,6 @@ app.UseStaticFiles(); app.UseRouting();
 app.UseMiddleware<SafeErrorMiddleware>();
 app.UseAuthentication(); app.UseRateLimiter();
 app.UseMiddleware<RequestBodyLimitMiddleware>();
-app.Use(async (context, next) =>
-{
-    await context.RequestServices.GetRequiredService<CurrentUserAiConfiguration>()
-        .ResolveAsync(context.User.FindFirstValue(ClaimTypes.NameIdentifier), context.RequestAborted);
-    await next();
-});
 app.UseAuthorization();
 app.MapControllerRoute("default", "{controller=Home}/{action=Index}/{id?}");
 if (args.Contains("--migrate") || app.Configuration.GetValue<bool>("Database:AutoMigrate"))

@@ -9,14 +9,15 @@
         <button type="submit" class="btn btn-secondary btn-sm">Áp dụng bộ lọc</button>
     </form>
 </div>
-@if (TempData["DashboardError"] is string error) { <div class="alert alert-warning" role="alert">@error</div> }
 
 <div class="bento">
 @* 1 · Việc nên làm tiếp: khối nổi nhất, một nút chính. *@
 <section class="bento-hero" aria-labelledby="nextPracticeHeading">
     <div class="bento-hero-copy"><span class="eyebrow">Bước tiếp theo</span>
-        @if (!ActiveAi.IsConfigured) {
-            <h2 id="nextPracticeHeading">Kết nối AI để bắt đầu luyện tập</h2><p>Dán API key Gemini hoặc OpenAI trong Cài đặt AI, rồi tạo buổi luyện đầu tiên.</p>
+        @if (Model.Ai.Access == AiAccess.Unavailable) {
+            <h2 id="nextPracticeHeading">AI chưa sẵn sàng</h2><p>Hiện chưa tạo được câu hỏi và chưa chấm được điểm. Hãy liên hệ quản trị viên; lịch sử và báo cáo vẫn xem được.</p>
+        } else if (Model.Ai.Access == AiAccess.EmailUnconfirmed) {
+            <h2 id="nextPracticeHeading">Xác nhận email để bắt đầu</h2><p>Xác nhận @Model.Ai.Email để dùng AI. Dữ liệu của bạn vẫn được giữ.</p>
         } else if (resume is not null) {
             <h2 id="nextPracticeHeading">Tiếp tục buổi luyện còn dở</h2><p>@resume.Position.Name · @Ui.Label(resume.Level) · @Ui.Label(resume.Language). Câu trả lời đã gửi vẫn được giữ.</p>
         } else {
@@ -24,17 +25,17 @@
         }
         @if (!Model.HasAnySessions) {
             <ol class="hero-steps" aria-label="Ba bước cho buổi đầu tiên">
-                <li class="@(ActiveAi.IsConfigured ? "is-done" : "is-current")">Kết nối AI</li>
-                <li class="@(ActiveAi.IsConfigured ? "is-current" : "")">Tạo buổi luyện</li>
+                <li class="is-current">Tạo buổi luyện</li>
+                <li>Trả lời 5 câu</li>
                 <li>Xem báo cáo</li>
             </ol>
         }
     </div>
     <div class="bento-hero-action">
-        @if (!ActiveAi.IsConfigured) {
-            <a asp-controller="AiSettings" asp-action="Index" asp-route-returnUrl="/Interviews/Create" class="btn btn-primary">Kết nối AI <span class="btn-arrow" aria-hidden="true">→</span></a>
+        @if (Model.Ai.Access is AiAccess.Unavailable or AiAccess.EmailUnconfirmed) {
+            @if (Model.Ai.Access == AiAccess.EmailUnconfirmed) { <a href="/Account/CheckEmail" class="btn btn-primary">Xác nhận email <span class="btn-arrow" aria-hidden="true">→</span></a> }
             @if (resume is not null) { <a asp-controller="Interviews" asp-action="Room" asp-route-id="@resume.Id" class="btn btn-secondary">Mở buổi đang dở</a> }
-            else { <a asp-controller="Profile" asp-action="Index" class="btn btn-secondary">Chuẩn bị hồ sơ trước</a> }
+            <a asp-action="History" class="btn btn-secondary">Xem lịch sử</a>
         }
         else if (resume is not null) { <a asp-controller="Interviews" asp-action="Room" asp-route-id="@resume.Id" class="btn btn-primary">Tiếp tục buổi luyện <span class="btn-arrow" aria-hidden="true">→</span></a><a asp-controller="Interviews" asp-action="Create" class="btn btn-secondary">Tạo buổi mới</a> }
         else { <a asp-controller="Interviews" asp-action="Create" class="btn btn-primary">Tạo buổi luyện <span class="btn-arrow" aria-hidden="true">→</span></a><a asp-controller="Profile" asp-action="Index" class="btn btn-secondary">Chuẩn bị CV & JD</a> }
@@ -71,7 +72,7 @@
     </div>
     <div class="chart-view" data-view="score">
         <h3 class="h6">Điểm qua từng buổi</h3>
-        <p class="text-muted small">Tối đa 100 buổi đầy đủ gần nhất, mỗi đường là một bối cảnh.</p>
+        <p class="text-muted small">Tối đa 100 buổi đầy đủ gần nhất. Mỗi đường là một bối cảnh: vị trí, cấp độ, ngôn ngữ, loại phỏng vấn và rubric.</p>
         @if (Model.Progress.Count == 0) {
             <div class="chart-empty"><p class="mb-0">Chưa có buổi đầy đủ để vẽ biểu đồ. Trả lời đủ mọi câu chính và tạo báo cáo cho một buổi.</p></div>
         }
@@ -87,33 +88,30 @@
     }
 </section>
 
-@* 3 · Kỹ năng: ba chủ đề yếu nhất dẫn thẳng tới buổi luyện điểm yếu; bản đồ đầy đủ thu gọn bên dưới. *@
-<section id="practice" class="bento-card @(weak.Count == 0 ? "bento-full" : "bento-span2")" aria-labelledby="practiceHeading">
-    <div class="bento-head"><h2 id="practiceHeading">Luyện điểm yếu</h2>@if (Model.Skills.Count > 0) { <span class="small text-muted">@Model.Skills.Count chủ đề đã chấm</span> }</div>
+@* 3 · Kỹ năng: ba chủ đề yếu nhất cạnh lối vào trang luyện điểm yếu; bản đồ đầy đủ thu gọn bên dưới. *@
+<section id="practice" class="bento-card bento-span2" aria-labelledby="practiceHeading">
+    <div class="bento-head"><h2 id="practiceHeading">Chủ đề điểm thấp nhất</h2>@if (Model.Skills.Count > 0) { <span class="small text-muted">@Model.Skills.Count chủ đề đã chấm</span> }</div>
     @if (weak.Count == 0) {
         <p class="text-muted mb-0">Hoàn thành và tạo báo cáo cho một buổi để thấy điểm theo chủ đề.</p>
     } else {
         <h3 class="h6">Ưu tiên ôn</h3>
-        <ul class="capsule-bars">@foreach (var skill in weak) { var band = Ui.Score(skill.Score); <li class="score-@band.Band" title="@skill.Skill"><span class="score-value">@skill.Score.ToString("0.0")</span><span class="capsule" style="--v:@Ratio(skill.Score / 10)"><i></i></span><span class="skill-name">@skill.Skill</span><span class="skill-meta">@band.Label · @skill.AnswerCount lượt</span></li> }</ul>
+        <ul class="capsule-bars">@foreach (var skill in weak) { var band = Ui.Score(skill.Score); <li class="score-@band.Band" title="@skill.Skill"><span class="score-value">@skill.Score.ToString("0.0")</span><span class="capsule" style="--v:@Ratio(skill.Score / 10)"><i></i></span><a asp-controller="Practice" asp-action="Topics" asp-route-topics="@skill.Skill" class="skill-name">@skill.Skill</a><span class="skill-meta">@band.Label · @skill.AnswerCount lượt</span></li> }</ul>
         <p class="small text-muted mt-3 mb-0">Mỗi chủ đề: dành 20 phút @(weak[0].Score < 5 ? "ôn khái niệm cốt lõi, viết hai ví dụ đúng và một lỗi thường gặp" : "bổ sung trường hợp biên và đánh đổi cho một ví dụ trong dự án của bạn"), rồi trả lời lại một câu trong 2 phút và so với phản hồi trước.</p>
+        <a asp-controller="Practice" asp-action="Topics" asp-route-topics="@string.Join(",", weak.Select(x => x.Skill))" class="btn btn-secondary mt-3">Luyện các chủ đề này</a>
     }
 </section>
-@if (weak.Count > 0) {
-<section class="bento-card bento-span2 bento-practice" aria-labelledby="practiceFormHeading">
-    <h2 id="practiceFormHeading" class="bento-title">Tạo buổi 5 câu theo điểm yếu</h2>
-    @if (!ActiveAi.IsConfigured) {
-        <p class="text-muted small mb-0">Cần kết nối AI để tạo buổi này — dùng nút ở khối Bước tiếp theo.</p>
+<section class="bento-card bento-span2 bento-practice" aria-labelledby="weakQuestionsHeading">
+    <h2 id="weakQuestionsHeading" class="bento-title">Luyện điểm yếu</h2>
+    @if (Model.PracticingCount + Model.MasteredCount == 0) {
+        <p class="text-muted mb-0">Câu dưới 5 điểm sẽ tự vào đây sau khi chấm.</p>
     } else {
-    <form asp-action="PracticeWeak" method="post"><input type="hidden" name="Practice.ConsentedProvider" value="@ActiveAi.Provider" />
-        <div class="mb-2"><label asp-for="Practice.PositionId" class="form-label">Vị trí luyện</label><select asp-for="Practice.PositionId" class="form-select" required>@foreach (var position in Model.Positions) { <option value="@position.Id">@position.Name</option> }</select></div>
-        <div class="row g-2"><div class="col-6"><label asp-for="Practice.Level" class="form-label">Cấp độ</label><select asp-for="Practice.Level" class="form-select">@foreach (var level in Enum.GetValues<InterviewLevel>()) { <option value="@level">@level</option> }</select></div>
-        <div class="col-6"><label asp-for="Practice.Language" class="form-label">Ngôn ngữ</label><select asp-for="Practice.Language" class="form-select">@foreach (var language in Enum.GetValues<InterviewLanguage>()) { <option value="@language">@Ui.Label(language)</option> }</select></div></div>
-        <div class="form-check my-3"><input asp-for="Practice.Consent" class="form-check-input" required /><label asp-for="Practice.Consent" class="form-check-label small">Tôi đồng ý gửi câu trả lời trong buổi luyện mới tới @ActiveAi.Provider để sinh câu hỏi và chấm điểm.</label></div>
-        <button type="submit" class="btn btn-primary w-100">Luyện điểm yếu — 5 câu</button>
-    </form>
+        <p class="mb-2"><span class="kpi-value">@Model.PracticingCount</span> <span class="kpi-unit">câu đang luyện</span></p>
+        @if (Model.PracticingCount == 0) { <p>Không còn câu nào đang luyện.</p> }
+        @if (Model.MasteredCount > 0) { <p class="mb-2">@Model.MasteredCount câu đã vững</p> }
+        <p class="kpi-hint small text-muted">Tính trên mọi vị trí và cấp độ.</p>
+        <a href="/Practice" class="btn btn-secondary w-100">Mở Luyện điểm yếu</a>
     }
 </section>
-}
 @if (hasMore) {
 <div class="bento-card bento-full">
     @if (Model.Skills.Count > weak.Count) {
@@ -135,8 +133,8 @@
     (() => {
         if (typeof Chart === 'undefined' || !window.ChartTheme) return;
         const points = JSON.parse(document.getElementById('progressData').textContent);
-        const contexts = [...new Set(points.map(p => p.position))];
-        const datasets = metric => contexts.map((context, index) => ({ label: context, data: points.map(p => p.position === context ? p[metric] : null), tension: .2, spanGaps: true, ...ChartTheme.series(index) }));
+        const contexts = [...new Set(points.map(p => p.context))];
+        const datasets = metric => contexts.map((context, index) => ({ label: points.find(p => p.context === context).position, data: points.map(p => p.context === context ? p[metric] : null), tension: .2, spanGaps: true, ...ChartTheme.series(index) }));
         const xAxis = { title: { display: true, text: 'Ngày (UTC+7)' } };
         const legend = { display: contexts.length > 1, position: 'bottom' };
         const score = document.getElementById('scoreChart');

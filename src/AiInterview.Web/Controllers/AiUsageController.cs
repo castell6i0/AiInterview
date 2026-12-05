@@ -23,14 +23,15 @@ public sealed class AiUsageController(AppDbContext db, IOptionsMonitor<AiQuotaOp
         page = Math.Clamp(page, 1, 10000);
         var start = new DateTimeOffset(selected.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
         var end = start.AddDays(1);
-        var grouped = db.AiRequestLogs.AsNoTracking()
+        var rows = await db.AiRequestLogs.AsNoTracking()
             .Where(x => x.CreatedAt >= start && x.CreatedAt < end && x.Status != "cancelled_before_send")
             .GroupBy(x => new { x.UserId, x.Provider, x.KeySource })
+            .OrderByDescending(g => g.Count()).ThenBy(g => g.Key.UserId).ThenBy(g => g.Key.Provider).ThenBy(g => g.Key.KeySource)
+            .Skip((page - 1) * 50).Take(51)
             .Select(g => new AiUsageRow(g.Key.UserId, g.Key.Provider, g.Key.KeySource, g.Count(),
                 g.Sum(x => (long?)x.InputTokens) ?? 0, g.Sum(x => (long?)x.OutputTokens) ?? 0,
-                g.Sum(x => x.EstimatedCostUsd) ?? 0, g.Count(x => x.EstimatedCostUsd == null)));
-        var rows = await grouped.OrderByDescending(x => x.Requests).ThenBy(x => x.UserId)
-            .ThenBy(x => x.Provider).ThenBy(x => x.KeySource).Skip((page - 1) * 50).Take(51).ToListAsync(ct);
+                g.Sum(x => x.EstimatedCostUsd) ?? 0, g.Count(x => x.EstimatedCostUsd == null)))
+            .ToListAsync(ct);
         var policy = options.CurrentValue;
         return View(new AiUsagePage(selected, page, rows.Count > 50, policy.SystemKeyEnabled,
             policy.SystemRequestsPerDay, policy.SystemRequestsPerMonth, rows.Take(50).ToList()));

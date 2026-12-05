@@ -139,20 +139,20 @@ internal static class GeminiProtocol
         }
         catch (JsonException) { }
         if (invalidKey || statusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
-            return new("authentication", "Key Gemini chưa hợp lệ hoặc chưa có quyền sử dụng. Mở Cài đặt AI để thay key và kiểm tra lại kết nối.");
+            return new("authentication", "Kết nối Gemini chưa dùng được. Hãy liên hệ quản trị viên.");
         if (statusCode == HttpStatusCode.TooManyRequests && dailyQuota)
-            return new("quota_daily", "Kết nối Gemini đã hết hạn mức trong ngày. Buổi luyện và điểm đã chấm được giữ. Bạn có thể chờ hạn mức được cấp lại hoặc mở Cài đặt AI để chọn kết nối khác.");
+            return new("quota_daily", "Kết nối Gemini đã hết hạn mức trong ngày. Buổi luyện và điểm đã chấm được giữ. Hãy thử lại khi hạn mức được cấp lại hoặc liên hệ quản trị viên.");
         if (statusCode == HttpStatusCode.BadRequest && schemaRejected)
             return new("schema_rejected", "Gemini chưa xử lý được yêu cầu của ứng dụng. Câu trả lời và điểm đã chấm vẫn được giữ. Vui lòng liên hệ quản trị viên để được hỗ trợ.");
         if (statusCode == HttpStatusCode.RequestEntityTooLarge || statusCode == HttpStatusCode.BadRequest && requestTooLarge)
-            return new("request_too_large", "Nội dung buổi luyện vượt giới hạn của kết nối AI hiện tại. Dữ liệu vẫn được giữ. Mở Cài đặt AI để chọn model có giới hạn lớn hơn hoặc dùng kết nối khác.");
+            return new("request_too_large", "Nội dung buổi luyện vượt giới hạn của kết nối AI hiện tại. Dữ liệu vẫn được giữ. Hãy liên hệ quản trị viên để được hỗ trợ.");
         return statusCode switch
         {
-            HttpStatusCode.TooManyRequests => new("quota", "Gemini đang giới hạn lượt gọi hoặc đã hết hạn mức. Chờ một chút rồi thử lại, hoặc mở Cài đặt AI để chọn kết nối khác."),
-            HttpStatusCode.NotFound => new("model_unavailable", "Tài khoản Gemini chưa dùng được model đang chọn. Mở Cài đặt AI để đổi model hoặc chọn kết nối khác."),
+            HttpStatusCode.TooManyRequests => new("quota", "Gemini đang giới hạn lượt gọi hoặc đã hết hạn mức. Chờ một chút rồi thử lại."),
+            HttpStatusCode.NotFound => new("model_unavailable", "Model Gemini đang cấu hình chưa dùng được. Hãy liên hệ quản trị viên."),
             HttpStatusCode.RequestTimeout or HttpStatusCode.GatewayTimeout => new("timeout", "Gemini phản hồi quá lâu. Dữ liệu của bạn đã được giữ để thử lại."),
             >= HttpStatusCode.InternalServerError => new("unavailable", "Gemini tạm thời không khả dụng. Vui lòng thử lại sau."),
-            _ => new("invalid_request", "Gemini chưa chấp nhận yêu cầu. Mở Cài đặt AI để kiểm tra kết nối; nếu vẫn lỗi, hãy liên hệ quản trị viên.")
+            _ => new("invalid_request", "Gemini chưa chấp nhận yêu cầu. Hãy liên hệ quản trị viên.")
         };
     }
 

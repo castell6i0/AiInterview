@@ -120,7 +120,7 @@ class BrowserTextToSpeech {
             }
             const failure=await response?.json?.().catch(()=>null);
             if(generation!==this.generation)return true;
-            if(failure?.code==='quota_daily'){this.controls?.notice?.(failure.message);return true;}
+            if(['quota_daily','consent_required','email_unconfirmed','system_quota_daily','system_quota_monthly','system_disabled'].includes(failure?.code)){this.controls?.notice?.(failure.message);return true;}
             if(attempt>=4){this.controls?.notice?.('Giọng đọc AI đang quá tải. Bấm Đọc câu hỏi để thử lại sau ít phút.');return true;}
             const wait=Math.min(60,Number(response?.headers?.get('Retry-After'))||15);
             this.controls?.notice?.(`Giọng đọc AI đang bận, tự thử lại sau ${wait} giây…`);

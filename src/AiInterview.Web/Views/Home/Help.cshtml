@@ -55,19 +55,19 @@
                         @if (!signedIn) { <a class="btn btn-primary" href="/Account/Register">Tạo tài khoản</a><a class="btn btn-secondary" href="/Account/Login">Đăng nhập</a> }
                         <a class="btn btn-secondary" href="/Account/CheckEmail">Gửi lại email xác nhận</a>
                     </div>
-                    @if (signedIn) { <p class="help-text mb-0">Bạn đã đăng nhập — bấm Tiếp theo để kết nối AI.</p> }
+                    @if (signedIn) { <p class="help-text mb-0">Bạn đã đăng nhập — bấm Tiếp theo để xem cách dùng AI.</p> }
                 </div>
                 <div class="guide-slide" role="group" aria-roledescription="bước" aria-label="2 / 5">
-                    <span class="guide-index">02</span><h2 id="connectionHelp">Chọn kết nối AI</h2>
-                    <p>Mở <strong>Cài đặt AI</strong> để xem kết nối đang dùng. Cần kết nối cá nhân thì chọn Gemini, dán API key Google AI Studio rồi chọn model có hạn mức miễn phí (vẫn tự nhập được tên model).</p>
-                    <p>Bấm <strong>Lưu &amp; kiểm tra model</strong> để lưu và thử tạo một nội dung mẫu ngắn; bấm <strong>Chỉ lưu</strong> nếu chưa muốn gọi API.</p>
-                    <p class="help-text">Danh sách chỉ gợi ý model Gemini có hạn mức miễn phí cho tài khoản đủ điều kiện; dự án Google AI Studio đã bật thanh toán vẫn có thể tính phí. Model tự nhập không được xác nhận miễn phí. Kiểm tra có thể dùng một ít hạn mức, không gửi CV hay câu trả lời. OpenAI cũ vẫn được giữ trong phần nâng cao có nhãn phí.</p>
-                    <div class="guide-actions"><a class="btn btn-primary" href="/AiSettings">Mở Cài đặt AI</a><a class="btn btn-secondary" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-external" /></svg></a></div>
+                    <span class="guide-index">02</span><h2 id="connectionHelp">Đồng ý dùng AI một lần</h2>
+                    <p>AI dùng kết nối chung của đơn vị vận hành, bạn không cần cài đặt gì. Lần đầu dùng AI, đọc nội dung về dữ liệu được gửi rồi bấm <strong>Đồng ý</strong>.</p>
+                    <p>Hệ thống chỉ hỏi một lần cho mỗi tài khoản. Nếu đổi nhà cung cấp AI, bạn được hỏi lại.</p>
+                    <p class="help-text">Cần xác nhận email trước khi dùng AI. Mỗi tài khoản có số lượt AI theo ngày; lượt mới có lúc 07:00 giờ Việt Nam.</p>
+                    <div class="guide-actions"><a class="btn btn-secondary" href="/Home/Privacy">Dữ liệu của bạn</a></div>
                 </div>
                 <div class="guide-slide" role="group" aria-roledescription="bước" aria-label="3 / 5">
                     <span class="guide-index">03</span><h2 id="practiceHelp">Chọn vị trí và trả lời câu hỏi</h2>
                     <p>Vào <strong>Luyện phỏng vấn</strong>, chọn vị trí ứng tuyển, cấp độ, ngôn ngữ và cách trả lời. Lần đầu nên chọn 5 câu và nhập văn bản.</p>
-                    <p>Đọc phần đồng ý gửi dữ liệu tới nhà cung cấp AI đang hiển thị. Vào phòng, bấm <strong>Bắt đầu phỏng vấn</strong> khi sẵn sàng, rồi viết hoặc nói câu trả lời và bấm <strong>Gửi câu trả lời</strong>.</p>
+                    <p>Vào phòng, bấm <strong>Bắt đầu phỏng vấn</strong> khi sẵn sàng, rồi viết hoặc nói câu trả lời và bấm <strong>Gửi câu trả lời</strong>.</p>
                     <p class="help-text">CV và tin tuyển dụng là tùy chọn với buổi luyện kiến thức. Luyện dự án cần CV; luyện theo tin tuyển dụng cần JD — thêm tại <strong>Hồ sơ · CV · JD</strong>.</p>
                     @if (student) { <div class="guide-actions"><a class="btn btn-primary" href="/Interviews/Create">Tạo buổi luyện</a><a class="btn btn-secondary" href="/Profile">Thêm CV hoặc JD</a></div> }
                     else if (!signedIn) { <p class="help-text mb-0">Đăng nhập bằng tài khoản sinh viên để bắt đầu.</p> }
@@ -82,8 +82,8 @@
                 </div>
                 <div class="guide-slide" role="group" aria-roledescription="bước" aria-label="5 / 5">
                     <span class="guide-index">05</span><h2 id="faqHeading">Câu hỏi thường gặp</h2>
-                    <details><summary>API key là gì? Người khác có thấy key của tôi không?</summary><p>API key là mã cho phép website dùng dịch vụ AI từ tài khoản của bạn. Key cá nhân được mã hóa khi lưu trên máy chủ, chỉ áp dụng cho tài khoản của bạn và không hiển thị lại. Bạn thay hoặc xóa key tại Cài đặt AI. Nội dung bạn đồng ý phân tích được gửi tới nhà cung cấp đã chọn. <a href="/Home/Privacy">Cách xử lý dữ liệu</a>.</p></details>
-                    <details><summary>Key sai, hết hạn mức hoặc AI không trả lời thì làm gì?</summary><p>Mở Cài đặt AI, kiểm tra đúng nhà cung cấp và lưu lại key nếu cần. Xem quyền truy cập, hạn mức và thanh toán trên website nhà cung cấp; dùng kết nối chung thì liên hệ quản trị viên. Sau đó quay lại buổi đang luyện và thử lại. Nếu đổi nhà cung cấp, website sẽ hỏi lại sự đồng ý gửi dữ liệu.</p></details>
+                    <details><summary>Dữ liệu nào được gửi cho AI?</summary><p>CV, JD, câu hỏi và câu trả lời, chỉ khi bạn dùng tính năng AI tương ứng và đã đồng ý. <a href="/Home/Privacy">Cách xử lý dữ liệu</a>.</p></details>
+                    <details><summary>AI hết lượt hoặc không trả lời thì làm gì?</summary><p>Làm theo thông báo trên màn hình. Nội dung đã lưu vẫn được giữ; quay lại buổi đang luyện và thử lại sau. Nếu báo AI chưa sẵn sàng, hãy liên hệ quản trị viên.</p></details>
                     <details><summary>Tôi đóng trang khi đang luyện thì có tiếp tục được không?</summary><p>Có. Đăng nhập lại, mở Lịch sử &amp; tiến bộ và chọn Tiếp tục ở buổi đó. Nội dung đã lưu được tải lại; phần chưa lưu thành công có thể cần nhập lại.</p></details>
                     <details><summary>Microphone hoặc giọng đọc không hoạt động thì sao?</summary><p>Cho phép website dùng microphone khi bấm Bắt đầu nói. Nếu trình duyệt không hỗ trợ hoặc nhận sai, bạn vẫn gõ và sửa câu trả lời trước khi gửi. Mở Giọng đọc và tốc độ để chọn giọng, hoặc tắt Tự đọc câu mới; giọng có sẵn tùy trình duyệt và thiết bị.</p></details>
                     @if (signedIn && !student) { <div class="guide-actions"><a class="btn btn-secondary" href="/">Về trang làm việc của bạn</a></div> }

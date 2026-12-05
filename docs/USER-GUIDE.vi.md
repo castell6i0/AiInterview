@@ -8,41 +8,69 @@ Mở website do đơn vị của bạn cung cấp. Tất cả thao tác dưới 
 2. Nếu website yêu cầu xác nhận email, mở thư từ InterviewLab và bấm **Xác nhận email**.
 3. Đăng nhập. Nếu website yêu cầu xác minh email, kiểm tra hộp thư (kể cả thư rác) rồi nhấn liên kết xác nhận trước khi đăng nhập. Nếu website chưa bật email, bạn có thể đăng nhập ngay, nhưng địa chỉ email vẫn chưa được xác minh.
 
-## 2. Kết nối AI
+## 2. Xác nhận email và đồng ý dùng AI
 
-Mở **Cài đặt AI** để xem kết nối đang dùng. Bạn có thể dùng kết nối do người quản trị chuẩn bị nếu có, hoặc dùng kết nối cá nhân:
+Bạn không cần tạo hay nhập API key. Website dùng kết nối AI chung do quản trị viên chuẩn bị.
 
-1. Chọn **Google Gemini · Có hạn mức miễn phí**.
-2. Lấy key tại [Google AI Studio](https://aistudio.google.com/apikey), dùng dự án thuộc gói miễn phí nếu muốn dùng hạn mức miễn phí.
-3. Dán key, chọn **model có hạn mức miễn phí** trong danh sách hoặc tự nhập tên model. Danh sách chỉ gợi ý Gemini có free tier cho tài khoản đủ điều kiện. Dự án Gemini trả phí vẫn áp dụng giá của gói trả phí; model tự nhập ngoài danh sách không được xác nhận miễn phí.
-4. Bấm **Lưu & kiểm tra model**. Web lưu rồi gửi một yêu cầu mẫu ngắn, có thể dùng một ít hạn mức/phí API và không gửi CV, JD hay câu trả lời của bạn. Thành công nghĩa là AI đã tạo được phản hồi mẫu hợp lệ lúc kiểm tra; các lượt phỏng vấn tiếp theo vẫn phụ thuộc hạn mức và tình trạng dịch vụ. **Chỉ lưu** không gọi AI; có thể kiểm tra lại bằng nút **Kiểm tra kết nối đã lưu** ở đầu trang.
-
-Key được mã hóa khi lưu trên máy chủ và không hiển thị lại. Bạn thay, xóa hoặc chuyển kết nối ngay tại trang này. OpenAI đã lưu ở bản cũ vẫn được giữ trong phần nâng cao có nhãn phí; không xuất hiện trong danh sách model miễn phí. Không chia sẻ key cho người khác. Nội dung bạn đồng ý phân tích sẽ được gửi tới nhà cung cấp đang chọn.
+1. Xác nhận email trước khi dùng AI. Nếu chưa nhận thư, mở **Tổng quan** và bấm **Xác nhận email** để gửi lại.
+2. Lần đầu tạo buổi luyện hoặc phân tích CV, website mở trang **Đồng ý gửi dữ liệu cho AI**. Đọc dữ liệu nào được gửi tới nhà cung cấp AI rồi bấm **Đồng ý gửi dữ liệu cho {tên nhà cung cấp}**. Chỉ cần làm một lần; nội dung bạn đang nhập vẫn được giữ.
+3. Nếu thấy **AI chưa sẵn sàng**, liên hệ quản trị viên. Lịch sử và báo cáo vẫn xem được.
 
 ## 3. Luyện phỏng vấn
 
-1. Vào **Luyện phỏng vấn**, chọn vị trí, cấp độ, ngôn ngữ và cách trả lời. Có thể bắt đầu với 5 câu và nhập văn bản.
-2. Đọc và xác nhận phần đồng ý gửi dữ liệu tới nhà cung cấp AI hiển thị.
+1. Vào **Luyện phỏng vấn**, chọn vị trí, cấp độ, ngôn ngữ, cách trả lời và nội dung phỏng vấn (kỹ thuật, hành vi / HR, bám sát JD, tổng hợp, bài tập code). Có thể bắt đầu với 5 câu và nhập văn bản.
+2. Muốn bám tin tuyển dụng, thêm JD tại **Hồ sơ · CV · JD** rồi chọn JD trong phần tùy chọn.
 3. Vào phòng rồi bấm **Bắt đầu phỏng vấn**.
 4. Đọc hoặc nghe câu hỏi. Viết hoặc nói câu trả lời, kiểm tra nội dung rồi bấm **Gửi câu trả lời**.
 5. Hoàn tất các câu và bấm **Tạo và xem báo cáo**.
 
-CV và tin tuyển dụng là tùy chọn cho buổi luyện kiến thức thông thường. Để luyện dự án, thêm CV; để luyện theo tin tuyển dụng, thêm JD tại **Hồ sơ · CV · JD**. Kiểm tra nội dung trước khi đồng ý phân tích bằng AI.
+## 4. Phỏng vấn theo CV
 
-## 4. Đọc báo cáo và tiếp tục buổi cũ
+Mở **Phỏng vấn theo CV** để được hỏi về dự án, kinh nghiệm và kỹ năng trong CV của bạn.
 
-Đọc điểm, dẫn chứng và gợi ý cải thiện, rồi chọn một điểm còn yếu để luyện tiếp. Mở **Lịch sử & tiến bộ** để đọc lại báo cáo hoặc chọn **Tiếp tục** ở buổi chưa xong.
+1. Chọn một CV đã tải, hoặc bấm **Tải CV lên** (PDF có chữ hoặc DOCX, tối đa 5 MB).
+2. Chọn cấp độ, ngôn ngữ, số câu, hình thức và phong cách rồi bấm **Vào phòng phỏng vấn**. Không cần chọn vị trí: AI tự hiểu vai trò từ CV. Bài tập của lớp vẫn dùng vị trí giảng viên giao.
+3. Mỗi câu hỏi bám một mục trong CV. Ô **Hỏi từ CV** dưới câu hỏi cho biết mục được dùng. Chỉ bạn thấy ô này; giảng viên không thấy.
 
-Câu trả lời đã gửi và lưu thành công được giữ khi AI báo lỗi. Bạn có thể xử lý lỗi kết nối rồi thử lại trong buổi hiện tại. Với bản nháp, chờ thông báo lưu xong trước khi rời trang. Nếu đổi nhà cung cấp AI, xác nhận lại việc gửi dữ liệu tới dịch vụ mới khi website yêu cầu.
+## 5. Đọc báo cáo và xem tiến bộ
+
+Báo cáo có các tab **Tổng quan**, **Từng câu**, **Tiến bộ**, **Kế hoạch ôn tập** và **Nhận xét giảng viên**.
+
+Tab **Tiến bộ** so buổi này với buổi hoàn chỉnh liền trước có cùng vị trí, cấp độ, ngôn ngữ, loại phỏng vấn và rubric:
+
+- Điểm tổng của buổi trước, buổi này và chênh lệch, ví dụ "+1,55 tăng", "−0,40 giảm", "0,00 giữ nguyên".
+- Điểm năm tiêu chí trên biểu đồ radar và bảng, khớp với biểu đồ ở tab Tổng quan.
+- Điểm từng chủ đề. Chủ đề chỉ có ở buổi này ghi "mới"; chỉ có ở buổi trước ghi "không hỏi ở buổi này". Câu bỏ qua không tính vào điểm chủ đề.
+- Liên kết **Mở báo cáo buổi trước**.
+
+Buổi hoàn chỉnh đầu tiên của một bối cảnh chưa có gì để so. Báo cáo tạm thời (kết thúc sớm hoặc thiếu câu) không được so với buổi khác. Cuối tab có thống kê luyện điểm yếu của bạn, tính trên mọi buổi: số câu đang luyện, đã vững và số lần luyện. Giảng viên của lớp thấy cùng số này.
+
+**Lịch sử & tiến bộ** liệt kê mọi buổi; chọn **Tiếp tục** ở buổi chưa xong. Biểu đồ ở **Tổng quan** vẽ mỗi bối cảnh thành một đường riêng. Trang **So sánh hai buổi** cảnh báo khi hai buổi khác vị trí, cấp độ, ngôn ngữ, loại phỏng vấn hoặc rubric.
+
+Câu trả lời đã gửi và lưu thành công được giữ khi AI báo lỗi. Bạn có thể thử lại trong buổi hiện tại. Với bản nháp, chờ thông báo lưu xong trước khi rời trang.
+
+## 6. Luyện điểm yếu
+
+Mở **Luyện điểm yếu** để trả lời lại đúng những câu còn yếu.
+
+- Câu dưới 5 điểm tự vào danh sách sau khi chấm. Câu từ 5 điểm trở lên: mở **Xem lại buổi** và tick **Cần luyện thêm**.
+- Bấm **Luyện câu tiếp theo** hoặc **Luyện câu này**, viết câu trả lời rồi bấm **Nộp và chấm điểm**. Bạn xem được điểm, nhận xét và các lần đã luyện.
+- Đạt từ 7 điểm ở câu gốc, hệ thống ra một **câu tương tự** cùng chủ đề. Đạt từ 7 ở câu tương tự thì câu chuyển sang nhóm **Đã vững**; dưới 7 thì quay về câu gốc. Chép lại gợi ý trả lời của AI không đủ để qua câu tương tự.
+- Muốn ôn cả chủ đề: ở **Tổng quan**, mục **Chủ đề điểm thấp nhất**, bấm **Luyện các chủ đề này** (hoặc bấm tên một chủ đề). Trang luyện mở thẳng câu yếu điểm thấp nhất thuộc các chủ đề đó, không tạo buổi mới; **Luyện câu tiếp theo** chỉ đi qua câu cùng chủ đề. Bấm **Luyện mọi chủ đề** để bỏ lọc. Chưa có câu dưới 5 điểm nào thuộc các chủ đề đó thì trang báo và cho tạo buổi tập trung vào chúng.
+- Luyện lại không đổi điểm của buổi phỏng vấn gốc và không đổi phần so sánh ở tab Tiến bộ; chỉ đổi thống kê luyện điểm yếu.
 
 ## Khi cần trợ giúp
 
-- **Key sai hoặc không được phép dùng:** kiểm tra nhà cung cấp, thay key tại Cài đặt AI và kiểm tra quyền truy cập trên website nhà cung cấp.
-- **Hết tín dụng hoặc chạm giới hạn tài khoản:** kiểm tra mục thanh toán/hạn mức của tài khoản AI và xử lý trước khi thử lại. Với OpenAI, xem Billing và Limits trên OpenAI Platform. Bạn cũng có thể chọn Gemini có hạn mức tại Cài đặt AI. Bấm lại liên tục không khôi phục hạn mức. Nếu dùng kết nối chung, liên hệ người quản trị.
-- **Gọi quá nhanh hoặc dịch vụ đang bận:** chờ theo thông báo rồi thử lại trong buổi hiện tại, không cần tạo buổi mới.
+- **AI chưa sẵn sàng:** quản trị viên chưa bật hoặc chưa cấu hình AI. Liên hệ quản trị viên.
+- **Chưa dùng được AI dù đã đăng nhập:** kiểm tra đã xác nhận email và đã bấm đồng ý gửi dữ liệu chưa.
+- **Gọi quá nhanh, hết hạn mức hoặc dịch vụ đang bận:** chờ theo thông báo rồi thử lại trong buổi hiện tại, không cần tạo buổi mới. Nếu lỗi kéo dài, báo quản trị viên.
 - **Microphone không hoạt động:** cho phép quyền microphone trong trình duyệt. Bạn vẫn có thể nhập văn bản.
 - **Nhận dạng lời nói sai:** sửa nội dung trước khi gửi.
-- **Giọng đọc chưa phù hợp:** chọn Giọng đọc và tốc độ trong phòng, hoặc tắt Tự đọc câu mới. Giọng có sẵn phụ thuộc trình duyệt và thiết bị.
+- **Giọng đọc chưa phù hợp:** chọn Giọng đọc và tốc độ trong phòng, hoặc tắt Tự đọc câu mới.
 - **Email xác nhận chưa đến:** kiểm tra thư rác và gửi lại thư. Nếu website báo lỗi gửi thư, liên hệ người quản trị.
 
 Phần luyện tập dành cho tài khoản sinh viên. Giảng viên và quản trị viên sử dụng các mục theo vai trò trong menu của mình.
+
+## Dành cho giảng viên
+
+Mở **Lớp giảng dạy**, chọn lớp rồi chọn một sinh viên đang thuộc lớp. Trang sinh viên có thống kê **Luyện điểm yếu của sinh viên** (không có nội dung bài luyện lại), biểu đồ **Tiến bộ qua các buổi** tách đường theo vị trí, cấp độ, ngôn ngữ, loại phỏng vấn và rubric, thẻ **Buổi gần nhất so với buổi trước** và danh sách buổi kèm chênh lệch điểm tổng. Chi tiết tiêu chí của buổi khác xem trong báo cáo buổi đó. Lớp đã đóng vẫn xem được. Khi sinh viên đã bị mời khỏi lớp, bạn vẫn mở được báo cáo bài đã nộp nhưng không thấy phần tiến bộ.

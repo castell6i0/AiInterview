@@ -16,6 +16,7 @@ public sealed class ProfileService(AppDbContext db, UserManager<ApplicationUser>
 {
     private readonly StorageLimitsOptions limits = storageOptions?.Value ?? new();
     private readonly UserStorageLimiter storage = storageLimiter ?? UserStorageLimiter.Shared;
+    private readonly AiConsentService consent = new(db, ai);
     public async Task<ProfileIndexModel> IndexAsync(string userId, CancellationToken ct)
     {
         var profile = await db.StudentProfiles.AsNoTracking().SingleOrDefaultAsync(x => x.UserId == userId, ct);
@@ -63,23 +64,28 @@ public sealed class ProfileService(AppDbContext db, UserManager<ApplicationUser>
     public async Task<CvDetailModel> CvAsync(string userId, int id, CancellationToken ct)
     {
         var cv = await OwnedCv(userId, id, ct);
-        return new CvDetailModel { Cv = cv, Analysis = AiPrompts.Read<CvAnalysis>(cv.AnalysisJson), AiConfigured = ai.IsConfigured,
+        return new CvDetailModel { Cv = cv, Analysis = AiPrompts.Read<CvAnalysis>(cv.AnalysisJson),
             CanDelete = !await db.Sessions.AnyAsync(x => x.CvProfileId == id, ct) && !await db.JobDescriptions.AnyAsync(x => x.ComparedCvId == id, ct) };
     }
 
-    public async Task AnalyzeCvAsync(string userId, int id, bool consent, string? consentedProvider, CancellationToken ct)
+    public async Task AnalyzeCvAsync(string userId, int id, CancellationToken ct)
     {
-        if (!consent) throw new InvalidOperationException("Cần đồng ý gửi nội dung CV tới nhà cung cấp AI đã chọn trước khi phân tích.");
-        AiProviderConsent.RequireCurrent(consentedProvider, ai.Provider);
         var cv = await OwnedCv(userId, id, ct);
-        var result = await ai.GenerateAsync(new AiRequest(userId, null, "cv-analysis", AiPrompts.Cv,
+        await consent.RequireAsync(userId, ct);
+        await AnalyzeAsync(db, ai, cv, ct);
+    }
+
+    internal static async Task<CvAnalysis> AnalyzeAsync(AppDbContext db, IAiService ai, CvProfile cv, CancellationToken ct)
+    {
+        var result = await ai.GenerateAsync(new AiRequest(cv.StudentId, null, "cv-analysis", AiPrompts.Cv,
                 new { cv = cv.ExtractedText }, AiPrompts.Schema<CvAnalysis>()),
             (CvAnalysis value) => string.IsNullOrWhiteSpace(value.Summary) || value.Summary.Length > 6000 ||
                 !ValidItems(value.Skills, 100, 300) || !ValidItems(value.Projects, 60, 6000) || !ValidItems(value.Experience, 60, 6000)
                 ? "Invalid CV analysis fields" : null, cancellationToken: ct);
-        var changed = await db.CvProfiles.Where(x => x.Id == id && x.StudentId == userId)
+        var changed = await db.CvProfiles.Where(x => x.Id == cv.Id && x.StudentId == cv.StudentId)
             .ExecuteUpdateAsync(x => x.SetProperty(c => c.AnalysisJson, AiPrompts.Json(result)), ct);
         if (changed == 0) throw new KeyNotFoundException("CV đã bị xóa trong khi phân tích.");
+        return result;
     }
 
     public async Task DeleteCvAsync(string userId, int id, CancellationToken ct)
@@ -111,17 +117,16 @@ public sealed class ProfileService(AppDbContext db, UserManager<ApplicationUser>
     public async Task<JdDetailModel> JdAsync(string userId, int id, CancellationToken ct)
     {
         var jd = await OwnedJd(userId, id, ct);
-        return new JdDetailModel { Jd = jd, Gap = AiPrompts.Read<SkillGapAnalysis>(jd.SkillGapJson), AiConfigured = ai.IsConfigured,
+        return new JdDetailModel { Jd = jd, Gap = AiPrompts.Read<SkillGapAnalysis>(jd.SkillGapJson),
             Cvs = await db.CvProfiles.AsNoTracking().Where(x => x.StudentId == userId).OrderByDescending(x => x.CreatedAt).ToListAsync(ct),
             CanDelete = !await db.Sessions.AnyAsync(x => x.JobDescriptionId == id, ct) };
     }
 
     public async Task CompareGapAsync(string userId, CompareGapModel input, CancellationToken ct)
     {
-        if (!input.Consent) throw new InvalidOperationException("Cần đồng ý gửi CV và JD đã chọn tới nhà cung cấp AI đã chọn.");
-        AiProviderConsent.RequireCurrent(input.ConsentedProvider, ai.Provider);
         var jd = await OwnedJd(userId, input.JdId, ct);
         var cv = await OwnedCv(userId, input.CvId, ct);
+        await consent.RequireAsync(userId, ct);
         var result = await ai.GenerateAsync(new AiRequest(userId, null, "skill-gap", AiPrompts.Gap,
             new { cv = cv.ExtractedText, jd = jd.Content }, AiPrompts.Schema<SkillGapAnalysis>()),
             (SkillGapAnalysis value) => !ValidItems(value.MatchedSkills, 100, 2000) || !ValidItems(value.MissingEvidence, 100, 2000) || !ValidItems(value.Recommendations, 100, 3000)

@@ -152,34 +152,34 @@ internal static class OpenAiProtocol
         if (code is "insufficient_quota" or "billing_hard_limit_reached" or "credit_balance_exhausted"
             or "organization_spend_limit_exceeded" or "project_spend_limit_exceeded"
             or "organization_usage_limit_exceeded" or "usage_limit_exceeded" || type == "insufficient_quota")
-            return new("quota_exhausted", "Tài khoản OpenAI chưa có hoặc đã hết hạn mức API. Kiểm tra số dư và giới hạn sử dụng trên OpenAI Platform; gói ChatGPT không bao gồm hạn mức API. Dữ liệu vẫn được giữ. Bạn cũng có thể mở Cài đặt AI để chọn kết nối khác.");
+            return new("quota_exhausted", "Hệ thống đã hết hạn mức API OpenAI. Dữ liệu vẫn được giữ. Hãy thử lại sau hoặc liên hệ quản trị viên.");
         if (code is "invalid_api_key" or "permission_denied" or "insufficient_permissions"
             || type is "authentication_error" or "permission_error")
-            return new("authentication", "Key OpenAI chưa hợp lệ hoặc chưa có quyền sử dụng. Mở Cài đặt AI để thay key và kiểm tra lại kết nối.");
+            return new("authentication", "Kết nối OpenAI chưa dùng được. Hãy liên hệ quản trị viên.");
         if (code == "model_not_found")
-            return new("model_unavailable", "Tài khoản OpenAI chưa dùng được model đang chọn. Mở Cài đặt AI để đổi model hoặc chọn kết nối khác.");
+            return new("model_unavailable", "Model OpenAI đang cấu hình chưa dùng được. Hãy liên hệ quản trị viên.");
         if (code is "context_length_exceeded" or "request_too_large")
-            return new("request_too_large", "Nội dung buổi luyện vượt giới hạn của kết nối OpenAI hiện tại. Dữ liệu vẫn được giữ. Mở Cài đặt AI để chọn model có giới hạn lớn hơn hoặc dùng kết nối khác.");
+            return new("request_too_large", "Nội dung buổi luyện vượt giới hạn của kết nối OpenAI hiện tại. Dữ liệu vẫn được giữ. Hãy liên hệ quản trị viên để được hỗ trợ.");
         if (code is "rate_limit_exceeded" or "slow_down" || type == "rate_limit_error")
-            return new("quota", "OpenAI đang giới hạn lượt gọi. Chờ một chút rồi thử lại, hoặc mở Cài đặt AI để chọn kết nối khác.");
+            return new("quota", "OpenAI đang giới hạn lượt gọi. Chờ một chút rồi thử lại.");
         if (code is "timeout" or "request_timeout" || type == "timeout_error")
             return new("timeout", "OpenAI phản hồi quá lâu. Dữ liệu đã được giữ để thử lại.");
         if (code is "server_error" or "server_is_overloaded" || type is "server_error" or "service_unavailable_error")
             return new("unavailable", "OpenAI tạm thời không khả dụng. Vui lòng thử lại sau.");
         if (code is "invalid_json_schema" or "unsupported_parameter" or "unsupported_value")
-            return new("invalid_request", "OpenAI chưa chấp nhận yêu cầu. Mở Cài đặt AI để kiểm tra kết nối; nếu vẫn lỗi, hãy liên hệ quản trị viên.");
+            return new("invalid_request", "OpenAI chưa chấp nhận yêu cầu. Hãy liên hệ quản trị viên.");
         return statusCode switch
         {
-            HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden => new("authentication", "Key OpenAI chưa hợp lệ hoặc chưa có quyền sử dụng. Mở Cài đặt AI để thay key và kiểm tra lại kết nối."),
-            HttpStatusCode.RequestEntityTooLarge => new("request_too_large", "Nội dung buổi luyện vượt giới hạn của kết nối OpenAI hiện tại. Dữ liệu vẫn được giữ. Mở Cài đặt AI để chọn model có giới hạn lớn hơn hoặc dùng kết nối khác."),
-            HttpStatusCode.NotFound => new("model_unavailable", "Tài khoản OpenAI chưa dùng được model đang chọn. Mở Cài đặt AI để đổi model hoặc chọn kết nối khác."),
-            HttpStatusCode.TooManyRequests => new("quota", "OpenAI đang giới hạn lượt gọi. Chờ một chút rồi thử lại, hoặc mở Cài đặt AI để chọn kết nối khác."),
+            HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden => new("authentication", "Kết nối OpenAI chưa dùng được. Hãy liên hệ quản trị viên."),
+            HttpStatusCode.RequestEntityTooLarge => new("request_too_large", "Nội dung buổi luyện vượt giới hạn của kết nối OpenAI hiện tại. Dữ liệu vẫn được giữ. Hãy liên hệ quản trị viên để được hỗ trợ."),
+            HttpStatusCode.NotFound => new("model_unavailable", "Model OpenAI đang cấu hình chưa dùng được. Hãy liên hệ quản trị viên."),
+            HttpStatusCode.TooManyRequests => new("quota", "OpenAI đang giới hạn lượt gọi. Chờ một chút rồi thử lại."),
             HttpStatusCode.RequestTimeout or HttpStatusCode.GatewayTimeout => new("timeout", "OpenAI phản hồi quá lâu. Dữ liệu đã được giữ để thử lại."),
             >= HttpStatusCode.InternalServerError => new("unavailable", "OpenAI tạm thời không khả dụng. Vui lòng thử lại sau."),
-            null when type == "invalid_request_error" => new("invalid_request", "OpenAI chưa chấp nhận yêu cầu. Mở Cài đặt AI để kiểm tra kết nối; nếu vẫn lỗi, hãy liên hệ quản trị viên."),
+            null when type == "invalid_request_error" => new("invalid_request", "OpenAI chưa chấp nhận yêu cầu. Hãy liên hệ quản trị viên."),
             // An unrecognized stream failure has no independent HTTP failure status.
             null => new("unavailable", "OpenAI tạm thời không khả dụng. Vui lòng thử lại sau."),
-            _ => new("invalid_request", "OpenAI chưa chấp nhận yêu cầu. Mở Cài đặt AI để kiểm tra kết nối; nếu vẫn lỗi, hãy liên hệ quản trị viên.")
+            _ => new("invalid_request", "OpenAI chưa chấp nhận yêu cầu. Hãy liên hệ quản trị viên.")
         };
     }
     private static string? StringProperty(JsonElement source, string name) => source.TryGetProperty(name, out var value)

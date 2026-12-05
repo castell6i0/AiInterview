@@ -23,11 +23,12 @@ public sealed class RequestProtectionTests
         new[] { "Account", "Login", "auth" }, new[] { "Account", "Register", "auth" },
         new[] { "Account", "ResendConfirmation", "email" }, new[] { "Account", "ConfirmEmail", "confirm-email" },
         new[] { "Account", "VerifyCode", "auth" }, new[] { "Account", "ResendCode", "email" },
-        new[] { "AiSettings", "Save", "ai-settings" }, new[] { "AiSettings", "TestConnection", "ai-settings" },
         new[] { "Interviews", "Stream", "ai-stream" }, new[] { "Interviews", "Answer", "answer" },
         new[] { "Interviews", "Draft", "draft" }, new[] { "Interviews", "Create", "session-create" },
+        new[] { "Interviews", "Cv", "session-create" },
         new[] { "Profile", "Upload", "upload-cv" }, new[] { "Profile", "AnalyzeCv", "ai-analysis" },
         new[] { "Profile", "CompareGap", "ai-analysis" }, new[] { "Classes", "Join", "class-join" },
+        new[] { "Practice", "Submit", "practice" }, new[] { "AiConsent", "Index", "ai-consent" },
         new[] { "Admin", "EditUser", "admin-write" }, new[] { "Lecturer", "Comment", "admin-write" }
     }.Select(x => x.Cast<object>().ToArray());
 
@@ -119,8 +120,11 @@ public sealed class RequestProtectionTests
     [InlineData("Interviews", "Answer", 131072)]
     [InlineData("Interviews", "Draft", 131072)]
     [InlineData("Interviews", "Stream", 8192)]
+    [InlineData("Interviews", "Cv", 8192)]
     [InlineData("Profile", "Upload", 6291456)]
     [InlineData("Profile", "Save", 32768)]
+    [InlineData("Practice", "Submit", 262144)]
+    [InlineData("AiConsent", "Index", 8192)]
     public async Task OversizedKnownOrChunkedBodyIsRejectedBeforeAction(string controller, string action, int bytes)
     {
         await using var app = await CreateApp(new(), controller, action);

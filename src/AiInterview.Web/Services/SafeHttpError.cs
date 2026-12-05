@@ -28,7 +28,7 @@ public static class SafeHttpError
         }
         context.Response.ContentType = "text/html; charset=utf-8";
         var controller = context.GetEndpoint()?.Metadata.GetMetadata<ControllerActionDescriptor>()?.ControllerName;
-        var back = controller switch { "AiSettings" => "/AiSettings", "Interviews" => "/Dashboard/History", "Profile" => "/Profile",
+        var back = controller switch { "Interviews" => "/Dashboard/History", "Profile" => "/Profile", "Practice" => "/Practice",
             "Classes" => "/Classes", "Lecturer" => "/Lecturer", "Admin" => "/Admin", "Account" => "/Account/Login", _ => "/" };
         await context.Response.WriteAsync($"<!doctype html><html lang=\"vi\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Vui lòng thử lại · InterviewLab</title></head><body style=\"background:#f5f7f2;color:#202d29;font:18px/1.7 Arial,sans-serif\"><main style=\"max-width:620px;margin:12vh auto;padding:32px\"><h1>Chưa thể thực hiện thao tác</h1><p role=\"alert\">{HtmlEncoder.Default.Encode(message)}</p><p>Bạn có thể dùng nút Quay lại của trình duyệt để kiểm tra nội dung vừa nhập.</p><a style=\"display:inline-block;padding:10px 18px;border-radius:10px;background:#234e40;color:white;text-decoration:none\" href=\"{back}\">Quay lại →</a></main></body></html>", ct);
     }

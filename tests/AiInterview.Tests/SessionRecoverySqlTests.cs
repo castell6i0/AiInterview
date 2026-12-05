@@ -85,7 +85,8 @@ public sealed class SessionRecoverySqlTests
         var gemini = new TestAi();
         var openAi = new TestAi { Provider = "OpenAI" };
         var geminiId = await Service(db, gemini).CreateAsync(owner.Id, await Input(db), Ct);
-        var openAiId = await Service(db, openAi).CreateAsync(owner.Id, await Input(db, "OpenAI"), Ct);
+        Assert.True(await new AiConsentService(db, openAi).GrantAsync(owner.Id, "OpenAI", Ct));
+        var openAiId = await Service(db, openAi).CreateAsync(owner.Id, await Input(db), Ct);
 
         await using var verify = sql.Context();
         Assert.Equal("Gemini", (await verify.Sessions.SingleAsync(s => s.Id == geminiId)).AiProvider);
@@ -107,9 +108,10 @@ public sealed class SessionRecoverySqlTests
         openAi.Enqueue(new QuestionResult { Question = "How would you investigate an intermittent API test failure?", SkillTags = ["Testing"] });
 
         var blocked = await Assert.ThrowsAsync<AiServiceException>(() => service.GenerateNextAsync(owner.Id, id, null, Ct));
-        Assert.Equal("provider_changed", blocked.Code);
-        await Assert.ThrowsAsync<KeyNotFoundException>(() => service.ConsentToProviderAsync(other.Id, id, "OpenAI", Ct));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => service.ConsentToProviderAsync(owner.Id, id, "Gemini", Ct));
+        Assert.Equal("consent_required", blocked.Code);
+        Assert.True(await new AiConsentService(db, openAi).GrantAsync(other.Id, "OpenAI", Ct));
+        Assert.False(await new AiConsentService(db, openAi).GrantAsync(owner.Id, "Gemini", Ct));
+        Assert.Equal("consent_required", (await Assert.ThrowsAsync<AiServiceException>(() => service.GenerateNextAsync(owner.Id, id, null, Ct))).Code);
         Assert.Empty(openAi.Requests);
         await using (var verify = sql.Context())
         {
@@ -121,7 +123,7 @@ public sealed class SessionRecoverySqlTests
             Assert.False(await verify.Turns.AnyAsync(t => t.SessionId == id));
         }
 
-        await service.ConsentToProviderAsync(owner.Id, id, "OpenAI", Ct);
+        Assert.True(await new AiConsentService(db, openAi).GrantAsync(owner.Id, "OpenAI", Ct));
         Assert.Empty(openAi.Requests);
         var turn = await service.GenerateNextAsync(owner.Id, id, null, Ct);
 
@@ -148,7 +150,7 @@ public sealed class SessionRecoverySqlTests
         var service = Service(db, openAi);
 
         var blocked = await Assert.ThrowsAsync<AiServiceException>(() => service.EvaluateAsync(owner.Id, id, null, Ct));
-        Assert.Equal("provider_changed", blocked.Code);
+        Assert.Equal("consent_required", blocked.Code);
         Assert.Empty(openAi.Requests);
         await using (var verify = sql.Context())
         {
@@ -161,7 +163,7 @@ public sealed class SessionRecoverySqlTests
             Assert.Null(saved.OperationId);
         }
 
-        await service.ConsentToProviderAsync(owner.Id, id, "OpenAI", Ct);
+        Assert.True(await new AiConsentService(db, openAi).GrantAsync(owner.Id, "OpenAI", Ct));
         await service.EvaluateAsync(owner.Id, id, null, Ct);
 
         Assert.Equal(new[] { "evaluate-answer", "evaluate-session" }, openAi.Requests.Select(r => r.Operation));
@@ -214,10 +216,10 @@ public sealed class SessionRecoverySqlTests
     private static InterviewService Service(AppDbContext db, IAiService ai) =>
         new(db, ai, new DeliveryAnalyticsService(), Options.Create(new GeminiOptions()));
 
-    private static async Task<CreateInterviewModel> Input(AppDbContext db, string provider = "Gemini") => new()
+    private static async Task<CreateInterviewModel> Input(AppDbContext db) => new()
     {
         PositionId = await db.Positions.Where(p => p.IsActive).OrderBy(p => p.Id).Select(p => p.Id).FirstAsync(),
-        ConsentToAi = true, ConsentedProvider = provider, QuestionCount = 5, Kind = InterviewKind.Technical
+        QuestionCount = 5, Kind = InterviewKind.Technical
     };
 
     private static async Task<InterviewTurn> AddTurns(AppDbContext db, Guid id, int count, bool lastPending)

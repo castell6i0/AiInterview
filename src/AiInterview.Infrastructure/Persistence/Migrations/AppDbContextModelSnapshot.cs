@@ -502,6 +502,9 @@ namespace AiInterview.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(450)");
 
+                    b.Property<bool>("UsesCvItems")
+                        .HasColumnType("bit");
+
                     b.HasKey("Id");
 
                     b.HasIndex("CvProfileId");
@@ -546,6 +549,10 @@ namespace AiInterview.Infrastructure.Persistence.Migrations
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("CvEvidence")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
 
                     b.Property<string>("DraftAnswer")
                         .HasColumnType("nvarchar(max)");
@@ -746,6 +753,62 @@ namespace AiInterview.Infrastructure.Persistence.Migrations
                     b.ToTable("Positions");
                 });
 
+            modelBuilder.Entity("AiInterview.Domain.Entities.PracticeAttempt", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Answer")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("AttemptNumber")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Model")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<decimal>("OverallScore")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<string>("ResultJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("VariantQuestion")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("WeakQuestionId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("WeakQuestionId", "AttemptNumber")
+                        .IsUnique();
+
+                    b.ToTable("PracticeAttempts", t =>
+                        {
+                            t.HasCheckConstraint("CK_PracticeAttempt_Number", "[AttemptNumber] > 0");
+
+                            t.HasCheckConstraint("CK_PracticeAttempt_Score", "[OverallScore] BETWEEN 0 AND 10");
+
+                            t.HasCheckConstraint("CK_PracticeAttempts_Answer_Length", "[Answer] IS NULL OR DATALENGTH([Answer]) <= 40000");
+
+                            t.HasCheckConstraint("CK_PracticeAttempts_ResultJson_Length", "[ResultJson] IS NULL OR DATALENGTH([ResultJson]) <= 2000000");
+
+                            t.HasCheckConstraint("CK_PracticeAttempts_VariantQuestion_Length", "[VariantQuestion] IS NULL OR DATALENGTH([VariantQuestion]) <= 10000");
+                        });
+                });
+
             modelBuilder.Entity("AiInterview.Domain.Entities.QuestionBank", b =>
                 {
                     b.Property<int>("Id")
@@ -753,6 +816,9 @@ namespace AiInterview.Infrastructure.Persistence.Migrations
                         .HasColumnType("int");
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("ClassId")
+                        .HasColumnType("int");
 
                     b.Property<string>("CompanyType")
                         .IsRequired()
@@ -778,13 +844,20 @@ namespace AiInterview.Infrastructure.Persistence.Migrations
                     b.Property<int>("PositionId")
                         .HasColumnType("int");
 
+                    b.Property<string>("SuggestedAnswer")
+                        .HasColumnType("nvarchar(max)");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("ClassId");
 
                     b.HasIndex("PositionId", "Level", "Language", "Kind", "IsActive");
 
                     b.ToTable("Questions", t =>
                         {
                             t.HasCheckConstraint("CK_Questions_Content_Length", "[Content] IS NULL OR DATALENGTH([Content]) <= 8000");
+
+                            t.HasCheckConstraint("CK_Questions_SuggestedAnswer_Length", "[SuggestedAnswer] IS NULL OR DATALENGTH([SuggestedAnswer]) <= 10000");
                         });
                 });
 
@@ -1013,6 +1086,127 @@ namespace AiInterview.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("AiInterview.Domain.Entities.WeakQuestion", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AttemptCount")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset?>("BusyUntil")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("CodeLanguage")
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("DraftAnswer")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<decimal?>("FirstScore")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<bool>("IsCoding")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Language")
+                        .HasColumnType("int");
+
+                    b.Property<decimal?>("LastScore")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<int>("Level")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset?>("MasteredAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid?>("OperationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("PositionId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Question")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int?>("QuestionBankId")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<int>("RubricVersionId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("SkillTags")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<Guid?>("SourceTurnId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<string>("StudentId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("VariantQuestion")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PositionId");
+
+                    b.HasIndex("QuestionBankId");
+
+                    b.HasIndex("RubricVersionId");
+
+                    b.HasIndex("SourceTurnId")
+                        .IsUnique()
+                        .HasFilter("[SourceTurnId] IS NOT NULL");
+
+                    b.HasIndex("StudentId", "QuestionBankId")
+                        .IsUnique()
+                        .HasFilter("[QuestionBankId] IS NOT NULL");
+
+                    b.HasIndex("StudentId", "Status");
+
+                    b.ToTable("WeakQuestions", t =>
+                        {
+                            t.HasCheckConstraint("CK_WeakQuestion_AttemptCount", "[AttemptCount] >= 0");
+
+                            t.HasCheckConstraint("CK_WeakQuestion_Scores", "([FirstScore] IS NULL OR [FirstScore] BETWEEN 0 AND 10) AND ([LastScore] IS NULL OR [LastScore] BETWEEN 0 AND 10)");
+
+                            t.HasCheckConstraint("CK_WeakQuestion_Source", "([SourceTurnId] IS NOT NULL AND [QuestionBankId] IS NULL) OR ([SourceTurnId] IS NULL AND [QuestionBankId] IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_WeakQuestions_DraftAnswer_Length", "[DraftAnswer] IS NULL OR DATALENGTH([DraftAnswer]) <= 40000");
+
+                            t.HasCheckConstraint("CK_WeakQuestions_Question_Length", "[Question] IS NULL OR DATALENGTH([Question]) <= 10000");
+
+                            t.HasCheckConstraint("CK_WeakQuestions_VariantQuestion_Length", "[VariantQuestion] IS NULL OR DATALENGTH([VariantQuestion]) <= 10000");
+                        });
+                });
+
             modelBuilder.Entity("AiInterview.Infrastructure.Identity.ApplicationUser", b =>
                 {
                     b.Property<string>("Id")
@@ -1020,6 +1214,13 @@ namespace AiInterview.Infrastructure.Persistence.Migrations
 
                     b.Property<int>("AccessFailedCount")
                         .HasColumnType("int");
+
+                    b.Property<DateTimeOffset?>("AiConsentAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("AiConsentProvider")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
 
                     b.Property<string>("ConcurrencyStamp")
                         .IsConcurrencyToken()
@@ -1493,13 +1694,31 @@ namespace AiInterview.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("AiInterview.Domain.Entities.PracticeAttempt", b =>
+                {
+                    b.HasOne("AiInterview.Domain.Entities.WeakQuestion", "WeakQuestion")
+                        .WithMany("Attempts")
+                        .HasForeignKey("WeakQuestionId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("WeakQuestion");
+                });
+
             modelBuilder.Entity("AiInterview.Domain.Entities.QuestionBank", b =>
                 {
+                    b.HasOne("AiInterview.Domain.Entities.Classroom", "Class")
+                        .WithMany()
+                        .HasForeignKey("ClassId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
                     b.HasOne("AiInterview.Domain.Entities.Position", "Position")
                         .WithMany()
                         .HasForeignKey("PositionId")
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
+
+                    b.Navigation("Class");
 
                     b.Navigation("Position");
                 });
@@ -1565,6 +1784,45 @@ namespace AiInterview.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Criterion");
+                });
+
+            modelBuilder.Entity("AiInterview.Domain.Entities.WeakQuestion", b =>
+                {
+                    b.HasOne("AiInterview.Domain.Entities.Position", "Position")
+                        .WithMany()
+                        .HasForeignKey("PositionId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("AiInterview.Domain.Entities.QuestionBank", "QuestionBank")
+                        .WithMany()
+                        .HasForeignKey("QuestionBankId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("AiInterview.Domain.Entities.RubricVersion", "RubricVersion")
+                        .WithMany()
+                        .HasForeignKey("RubricVersionId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("AiInterview.Domain.Entities.InterviewTurn", "SourceTurn")
+                        .WithMany()
+                        .HasForeignKey("SourceTurnId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("AiInterview.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Position");
+
+                    b.Navigation("QuestionBank");
+
+                    b.Navigation("RubricVersion");
+
+                    b.Navigation("SourceTurn");
                 });
 
             modelBuilder.Entity("AiInterview.Infrastructure.Identity.UserAiSettings", b =>
@@ -1666,6 +1924,11 @@ namespace AiInterview.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("AiInterview.Domain.Entities.TurnEvaluation", b =>
                 {
                     b.Navigation("Scores");
+                });
+
+            modelBuilder.Entity("AiInterview.Domain.Entities.WeakQuestion", b =>
+                {
+                    b.Navigation("Attempts");
                 });
 #pragma warning restore 612, 618
         }

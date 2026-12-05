@@ -1,3 +1,14 @@
+# Bản nâng cấp theo yêu cầu của thầy — 04/12/2026
+
+- **Người dùng không nhập API key.** Trang Cài đặt AI đã bỏ ở mọi vai. Người vận hành đặt key dùng chung trong cấu hình máy chủ (`Configure.ps1` trên máy phát triển, biến môi trường `AI__Provider`, `Gemini__ApiKey` hoặc `OpenAI__ApiKey` trên máy chủ). Xem [AI trong InterviewLab](docs/AI-SETTINGS.vi.md).
+- **Xác nhận email và SMTP.** Tài khoản tự đăng ký khi SMTP đang bật phải xác nhận email mới dùng AI (`AiQuota:RequireConfirmedEmail`, mặc định `true`); tài khoản do seed hoặc Admin tạo dùng AI được ngay. Khi SMTP tắt, tài khoản tự đăng ký không bị bắt xác nhận, nên website công khai cần bật SMTP. Xem [hướng dẫn email](docs/EMAIL.vi.md).
+- **Đồng ý AI một lần** tại `/AiConsent`; đổi nhà cung cấp thì hỏi lại một lần.
+- **Luyện điểm yếu** (`/Practice`): câu dưới 5 điểm tự vào danh sách, câu khác tick "Cần luyện thêm"; đạt từ 7 ở câu gốc thì AI ra một câu tương tự cùng chủ đề, đạt từ 7 ở câu đó mới là "Đã vững". Luyện lại không đổi điểm buổi gốc.
+- **Phỏng vấn theo CV** (`/Interviews/Cv`): câu hỏi bám từng mục trong CV, có ô "Hỏi từ CV" chỉ chủ buổi thấy.
+- **Tiến bộ:** báo cáo có tab Tiến bộ so với buổi hoàn chỉnh liền trước cùng vị trí, cấp độ, ngôn ngữ, loại phỏng vấn và rubric; giảng viên xem tiến bộ của sinh viên đang thuộc lớp mình.
+- Migration mới `20261204030242_AddWeakPracticeCvAndClassBank`. Xem [ERD](docs/ERD.md) và [hướng dẫn người dùng](docs/USER-GUIDE.vi.md).
+- Các ghi chú theo ngày cũ bên dưới là lịch sử. Chỗ nào còn nhắc nhập key trên web hay Cài đặt AI thì không còn đúng.
+
 # Bản cập nhật bảo mật localhost — 10/11/2026
 
 Đối chiếu hai tài liệu yêu cầu: [kết quả kiểm tra và phần còn cần chủ tài khoản thực hiện](docs/SECURITY-REVIEW-2026-11-10.vi.md).
@@ -5,7 +16,7 @@
 - Bản source này **không chứa API key, mật khẩu Gmail, mật khẩu seed, database hay key ring**. Mọi đoạn hướng dẫn ZIP RIÊNG có email sẵn ở tài liệu cũ đã được thay thế bởi chính sách này.
 - `Configure.ps1`, `Configure-Email.ps1` và công cụ nhập EduHouse lưu vào **.NET user-secrets ngoài thư mục source**, không tạo file local chứa mật khẩu nữa. User-secrets chỉ dùng Development và không phải kho mã hóa.
 - Chạy `Run.ps1` hoặc mở solution, đặt `AiInterview.Web` là startup project. Development dùng mẫu LocalDB công khai, tự áp dụng migration. Không có mật khẩu demo mặc định; thiết lập qua `Configure.ps1` nếu cần tài khoản demo.
-- Thiếu SMTP vẫn đăng ký được nhưng email chưa xác thực; AI hệ thống yêu cầu email đã xác thực. Key cá nhân được nhập ngay trên website.
+- Thiếu SMTP vẫn đăng ký được nhưng email chưa xác thực; AI hệ thống yêu cầu email đã xác thực. Người dùng không nhập key trên website.
 - Mặc định mỗi người được tối đa 100 request/ngày UTC và 2000 request/tháng UTC bằng key hệ thống; retry và kiểm tra kết nối cũng được tính. Trang quản trị thống kê không lưu nội dung phỏng vấn.
 - Các bước chuyển cấu hình, kiểm thử và giới hạn triển khai nằm trong tài liệu bảo mật. Không gửi file local hoặc ZIP cũ chứa cấu hình riêng cho người khác.
 
@@ -16,7 +27,7 @@
 
 Đồ án ASP.NET Core MVC **.NET 8**, SQL Server, Entity Framework Core và Identity dành cho sinh viên IT Việt Nam. Sinh viên luyện phỏng vấn bằng văn bản hoặc giọng nói, theo CV/JD, nhận báo cáo có dẫn chứng và theo dõi tiến bộ. Giảng viên quản lý lớp, giao bài và nhận xét; quản trị viên quản lý danh mục, người dùng, câu hỏi và rubric.
 
-Mã nguồn tích hợp **Gemini và OpenAI API** qua `IAiService`. Sau khi đăng nhập, người dùng vào **Cài đặt AI** (`/AiSettings`) để chọn nhà cung cấp, nhập API key và model riêng; lưu xong áp dụng ngay cho tài khoản đó. Cấu hình hệ thống qua `AI:Provider` vẫn dùng cho tài khoản chưa chọn kết nối cá nhân. Không có chế độ giả lập AI trong ứng dụng; tạo câu hỏi/chấm điểm cần key, model và quota hợp lệ. Không gửi API key qua cuộc trò chuyện hoặc đưa vào file ZIP chia sẻ.
+Mã nguồn tích hợp **Gemini và OpenAI API** qua `IAiService`. Toàn bộ website dùng một kết nối AI chung chọn qua `AI:Provider`; key và model do người vận hành đặt trong cấu hình máy chủ, người dùng không nhập key. Không có chế độ giả lập AI trong ứng dụng; tạo câu hỏi/chấm điểm cần key, model và quota hợp lệ. Không gửi API key qua cuộc trò chuyện hoặc đưa vào file ZIP chia sẻ.
 
 **Kiểm chứng ngày 13/10/2026:** **281 kiểm thử .NET đạt**, gồm **44 SQL thật**, **26 kiểm thử JavaScript** và **22 kiểm tra HTTP** cho cài đặt cá nhân. Trang Cài đặt AI đã xem trên desktop/mobile, không tràn ngang ở lần đo mobile. Migration thứ 5 đã áp dụng vào database phát triển và bản Visual Studio, giữ nguyên tài khoản/buổi cũ. Đợt kiểm tra mới dùng key giả, không gọi AI hoặc gửi thư thật.
 
@@ -44,14 +55,14 @@ Phần cài đặt dưới đây dành cho người phát triển/vận hành we
    .\Configure.ps1
    ```
 
-   Đặt mật khẩu cho ba tài khoản mẫu, chọn connection string và model. **API key trong script là cấu hình dùng chung của hệ thống**: có thể nhấn Enter để bỏ qua trên máy mới rồi nhập key riêng trên web sau khi đăng nhập. Các trường key/mật khẩu/connection string được nhập ẩn. Mật khẩu tối thiểu 10 ký tự, có chữ hoa, chữ thường, số và ký tự đặc biệt. Nhấn Enter để giữ cấu hình cũ; trên máy mới Enter ở connection string dùng LocalDB mặc định. Muốn gửi email xác nhận đăng ký, chạy thêm `.\Configure-Email.ps1` để thiết lập Gmail gửi thư xác nhận theo hướng dẫn bên dưới.
+   Đặt mật khẩu cho ba tài khoản mẫu, chọn connection string và model. **API key trong script là key dùng chung duy nhất của website**; người dùng không nhập key trên web. Nhấn Enter để bỏ qua nếu chưa có key, khi đó web báo "AI chưa sẵn sàng". Các trường key/mật khẩu/connection string được nhập ẩn. Mật khẩu tối thiểu 10 ký tự, có chữ hoa, chữ thường, số và ký tự đặc biệt. Nhấn Enter để giữ cấu hình cũ; trên máy mới Enter ở connection string dùng LocalDB mặc định. Muốn gửi email xác nhận đăng ký, chạy thêm `.\Configure-Email.ps1` để thiết lập Gmail gửi thư xác nhận theo hướng dẫn bên dưới.
 4. Khởi động:
 
    ```powershell
    .\Run.ps1
    ```
 
-5. Khi cửa sổ báo `Now listening`, mở **http://localhost:5088**. Đăng nhập → **Cài đặt AI** → chọn Gemini → nhập API key → chọn model có hạn mức miễn phí hoặc tự nhập → **Lưu & kiểm tra model**. Giữ cửa sổ PowerShell đang chạy; nhấn `Ctrl+C` để dừng. `Run.ps1` không tự mở trình duyệt.
+5. Khi cửa sổ báo `Now listening`, mở **http://localhost:5088**. Đăng nhập (tài khoản mẫu dùng AI được ngay, không cần SMTP), rồi bấm **Đồng ý gửi dữ liệu cho {nhà cung cấp}** ở lần đầu dùng AI. Giữ cửa sổ PowerShell đang chạy; nhấn `Ctrl+C` để dừng. `Run.ps1` không tự mở trình duyệt.
 
 Nếu Windows chặn chạy script đã tải về, dùng lệnh sau trong **chính cửa sổ PowerShell hiện tại**, rồi chạy lại script:
 
@@ -171,29 +182,27 @@ Khi cập nhật bản mới, dừng ứng dụng đang chạy, mở đúng solu
 
 `Run.ps1 -MigrateOnly` build và áp dụng migration vào database đã cấu hình. Giữ lại cấu hình cục bộ và dữ liệu SQL đang dùng; không thay bằng thư mục bản giải nén cũ.
 
-## Nhập API key trên web
+## Người dùng dùng AI thế nào
 
-Mọi tài khoản đã đăng nhập đều có mục **Cài đặt AI** (`/AiSettings`). Chọn Gemini, nhập key, chọn model có hạn mức miễn phí hoặc tự nhập rồi bấm **Lưu & kiểm tra model**. **Chỉ lưu** áp dụng cấu hình mà chưa gọi API. OpenAI đã lưu từ bản cũ vẫn được quản lý trong mục nâng cao có nhãn phí; không có model trả phí trong danh sách chọn nhanh. Thay đổi có hiệu lực ở yêu cầu tiếp theo, không cần khởi động lại. Key cá nhân được mã hóa trước khi lưu SQL và không hiển thị lại trên trang.
+Người dùng không nhập API key; không còn trang **Cài đặt AI**. Trước khi dùng AI lần đầu, tài khoản cần:
 
-- Để trống ô API key khi lưu sẽ giữ key đã lưu của nhà cung cấp đang chọn; nếu chưa có key dùng được, phải nhập key.
-- **Xóa key** chỉ xóa key của nhà cung cấp tương ứng. Nếu đó là kết nối cá nhân đang dùng, thao tác AI sẽ yêu cầu nhập lại; ứng dụng không tự chuyển sang key hệ thống.
-- Muốn trở lại kết nối dùng chung, bấm **Chuyển sang cấu hình hệ thống**. Các key cá nhân khác vẫn được giữ; cấu hình này không ảnh hưởng tài khoản khác.
-- **Kiểm tra kết nối đã lưu** kiểm tra cấu hình đang dùng ở đầu trang, không dùng nội dung chưa lưu trong ô nhập. Web yêu cầu AI tạo một mẫu ngắn, có thể dùng một ít hạn mức/phí API và không gửi CV/JD/câu trả lời. Thành công xác nhận tạo được mẫu hợp lệ tại thời điểm kiểm tra; các lượt phỏng vấn tiếp theo vẫn phụ thuộc hạn mức và tình trạng dịch vụ.
+1. **Xác nhận email** với tài khoản tự đăng ký khi SMTP đang bật (`AiQuota:RequireConfirmedEmail=true` mặc định). Tổng quan có nút **Xác nhận email** để gửi lại thư.
+2. **Đồng ý gửi dữ liệu** một lần tại `/AiConsent` cho nhà cung cấp đang dùng. Ứng dụng quay lại trang đang làm và giữ nội dung đã nhập.
 
-Buổi đang dở yêu cầu xác nhận lại khi đổi nhà cung cấp. Trang tạo buổi hoặc phân tích CV/JD đang mở trước khi đổi cũng cần xác nhận đúng nhà cung cấp mới trước khi gửi dữ liệu. Xem [hướng dẫn Cài đặt AI](docs/AI-SETTINGS.vi.md) để quản lý key và sao lưu khóa mã hóa.
+Khi máy chủ chưa có key hoặc `AiQuota:SystemKeyEnabled=false`, các trang hiện "AI chưa sẵn sàng"; lịch sử và báo cáo vẫn xem được. Bảng `UserAiSettings` của bản cũ còn trong database nhưng không được dùng. Xem [AI trong InterviewLab](docs/AI-SETTINGS.vi.md).
 
 ## Cấu hình Gemini hoặc OpenAI dùng chung
 
-Người vận hành chạy `Configure.ps1`, chọn **OpenAI** hoặc **Gemini** trước khi nhập key và model. Nhấn Enter ở tên nhà cung cấp để giữ lựa chọn hiện tại. Chuyển nhà cung cấp giữ nguyên key của nhà cung cấp còn lại, mật khẩu mẫu, kết nối SQL và lịch sử học tập. Cần khởi động lại ứng dụng sau khi đổi **cấu hình hệ thống**; tài khoản đang dùng kết nối cá nhân tiếp tục dùng lựa chọn riêng.
+Người vận hành chạy `Configure.ps1`, chọn **OpenAI** hoặc **Gemini** trước khi nhập key và model. Nhấn Enter ở tên nhà cung cấp để giữ lựa chọn hiện tại. Chuyển nhà cung cấp giữ nguyên key của nhà cung cấp còn lại, mật khẩu mẫu, kết nối SQL và lịch sử học tập. Cần khởi động lại ứng dụng sau khi đổi cấu hình.
 
-Buổi đang dở ghi nhớ nhà cung cấp đã được đồng ý lúc tạo. Nếu đổi nhà cung cấp, phòng luyện yêu cầu xác nhận trước khi gửi CV/JD và câu trả lời của buổi cũ đến nhà cung cấp mới. Lịch sử đã lưu được giữ lại.
+Nếu đổi nhà cung cấp, mỗi tài khoản được hỏi đồng ý một lần cho nhà cung cấp mới trước khi gửi dữ liệu, kể cả khi tiếp tục buổi đang dở. Lịch sử đã lưu được giữ lại.
 
 | Nhà cung cấp | Nơi lấy API key | Model mặc định trong source |
 |---|---|---|
 | Gemini | [Google AI Studio](https://aistudio.google.com/apikey) | `gemini-3.1-flash-lite` |
 | OpenAI | [OpenAI API keys](https://platform.openai.com/settings/organization/api-keys) | [`gpt-4.1-mini`](https://developers.openai.com/api/docs/models/gpt-4.1-mini) |
 
-Source giữ **Gemini làm mặc định** để cấu hình hiện có tiếp tục chạy. Key Gemini không dùng được cho OpenAI. Adapter OpenAI có kiểm thử giao thức; lần chẩn đoán API thật đã nhận lỗi hết tín dụng, chưa xác minh một buổi OpenAI hoàn chỉnh. Model khả dụng, hạn mức và chi phí phụ thuộc tài khoản từng nhà cung cấp. Trang **Cài đặt AI** hiển thị nhà cung cấp/model, nguồn key đang dùng và có nút kiểm tra khả năng tạo phản hồi mẫu. Không tự chuyển sang nhà cung cấp khác khi lỗi.
+Source giữ **Gemini làm mặc định** để cấu hình hiện có tiếp tục chạy. Key Gemini không dùng được cho OpenAI. Adapter OpenAI có kiểm thử giao thức; lần chẩn đoán API thật đã nhận lỗi hết tín dụng, chưa xác minh một buổi OpenAI hoàn chỉnh. Model khả dụng, hạn mức và chi phí phụ thuộc tài khoản từng nhà cung cấp. Web không có trang kiểm tra kết nối; người vận hành thử bằng một buổi ngắn với dữ liệu mẫu. Không tự chuyển sang nhà cung cấp khác khi lỗi.
 
 Để chuyển sang OpenAI bằng cấu hình .NET:
 
@@ -207,7 +216,7 @@ dotnet user-secrets set "OpenAI:Model" "gpt-4.1-mini" --project src/AiInterview.
 
 `Configure.ps1` lưu cấu hình vào `src/AiInterview.Web/appsettings.Local.json`. File này được bỏ qua bởi Git, loại khỏi publish và ZIP source thông thường; `App_Data` cũng bị loại khỏi publish. Riêng bản ZIP RIÊNG có file local chỉ chứa cấu hình email đã được chủ dự án cho phép chia sẻ; không kèm key AI hay dữ liệu tài khoản. Đây là file cấu hình chứa bí mật ở dạng văn bản, không phải kho mã hóa; chỉ chia sẻ bản riêng cho người nhận được cho phép và không đưa `App_Data` vào ZIP.
 
-Thứ tự ưu tiên **cấu hình hệ thống** khi chạy Development: **biến môi trường → user-secrets → appsettings.Local.json → appsettings.Development.json → appsettings.json**. Vì vậy, nếu sửa local mà không có tác dụng, kiểm tra biến môi trường, user-secrets và xem tài khoản có đang dùng key cá nhân hay không. Khởi động lại ứng dụng sau khi thay file cấu hình hệ thống; lựa chọn cá nhân trên web áp dụng ngay.
+Thứ tự ưu tiên **cấu hình hệ thống** khi chạy Development: **biến môi trường → user-secrets → appsettings.Local.json → appsettings.Development.json → appsettings.json**. Vì vậy, nếu sửa local mà không có tác dụng, kiểm tra biến môi trường và user-secrets. Khởi động lại ứng dụng sau khi thay cấu hình.
 
 Cách thay thế bằng user-secrets (chạy tại thư mục solution; thay các giá trị mẫu trên máy riêng):
 
@@ -231,6 +240,9 @@ Các lệnh có giá trị bí mật có thể nằm trong lịch sử terminal;
 | `Gemini:InputPricePerMillionTokensUsd`, `Gemini:OutputPricePerMillionTokensUsd` | Bảng giá để tính chi phí ước tính; mặc định chưa đặt |
 | `Database:AutoMigrate` | Tự áp dụng migration khi khởi động; mặc định chỉ bật trong Development |
 | `Seed:Enabled` | Tạo dữ liệu mẫu/danh mục; mặc định chỉ bật trong Development |
+| `AiQuota:SystemKeyEnabled` | `false` tắt mọi thao tác AI; web hiện "AI chưa sẵn sàng" |
+| `AiQuota:RequireConfirmedEmail` | Mặc định `true`: tài khoản tự đăng ký khi SMTP đang bật phải xác nhận email mới dùng AI |
+| `AiQuota:SystemRequestsPerDay`, `AiQuota:SystemRequestsPerMonth` | Hạn mức mỗi tài khoản, mặc định 100/ngày và 2000/tháng UTC, gồm lần thử lại |
 
 Khi chưa có đủ token hoặc bảng giá, báo cáo hiển thị **chi phí chưa xác định**, không tự xem là miễn phí. Token được ghi theo từng lần gọi, kể cả lần thử lại; không ghi nội dung CV, JD hoặc transcript vào nhật ký yêu cầu AI.
 
@@ -240,16 +252,18 @@ Khi chưa có đủ token hoặc bảng giá, báo cáo hiển thị **chi phí 
 
 - **Hồ sơ · CV · JD:** cập nhật trường/chuyên ngành/năm học; upload PDF có text hoặc DOCX. Giới hạn 5 MB, tối đa 50 trang PDF và 50.000 ký tự text; chưa hỗ trợ OCR cho PDF scan. Chỉ text trích xuất được lưu, không giữ file CV gốc. Phân tích kỹ năng/dự án/kinh nghiệm là thao tác AI riêng có xác nhận gửi dữ liệu.
 - **JD:** dán nội dung tin tuyển dụng, thêm link nguồn nếu có. Ứng dụng không tự tải nội dung từ link. Chọn CV để so sánh bằng chứng kỹ năng với JD; lưu cả CV đã dùng cho lần so sánh. Khi tạo buổi với đúng cặp CV/JD đã phân tích, kết quả skill gap được chụp vào buổi để định hướng câu hỏi. Đổi sang CV khác cần phân tích lại khoảng trống cho cặp mới.
-- **Luyện phỏng vấn:** chọn vị trí, Intern/Fresher, Việt/Anh, văn bản/giọng nói, loại kỹ thuật/HR/dự án/JD/tổng hợp/code, persona và 5–10 câu chính. Phỏng vấn dự án cần CV, phỏng vấn theo JD cần JD. Xác nhận gửi CV/JD được chọn và câu trả lời đến nhà cung cấp đang cấu hình. Chủ đề và dạng câu hỏi được luân phiên; câu gần trùng trong buổi hoặc với 20 câu chính gần đây cùng vị trí/ngôn ngữ bị từ chối để tạo lại.
+- **Luyện phỏng vấn:** chọn vị trí, Intern/Fresher, Việt/Anh, văn bản/giọng nói, loại kỹ thuật/HR/JD/tổng hợp/code, persona và 5–10 câu chính. Phỏng vấn theo JD cần JD. Lần đầu dùng AI cần đồng ý gửi dữ liệu tới nhà cung cấp đang cấu hình.
+- **Phỏng vấn theo CV:** trang riêng `/Interviews/Cv`; chọn hoặc tải CV, mỗi câu hỏi bám một mục trong CV (dự án, kinh nghiệm, kỹ năng). Không chọn vị trí: buổi dùng vị trí ẩn "Theo CV" (không hiện ở trang luyện thường), AI tự hiểu vai trò từ CV, tab Tiến bộ so các buổi CV với nhau; bài tập của lớp giữ vị trí giảng viên giao. Ô "Hỏi từ CV" chỉ chủ buổi thấy, giảng viên không thấy. Chủ đề và dạng câu hỏi được luân phiên; câu gần trùng trong buổi hoặc với 20 câu chính gần đây cùng vị trí/ngôn ngữ bị từ chối để tạo lại.
 - **Phòng phỏng vấn:** bấm Bắt đầu; trả lời từng câu; AI có thể hỏi thêm tối đa 2 lượt trong một nhóm câu chính trước câu chính cuối. Đủ số câu chính thì chuyển sang báo cáo, không cần AI tạo lời kết. Có đồng hồ, tự lưu nháp lên server, bỏ qua, kết thúc sớm, thử lại khi AI lỗi và tiếp tục từ lịch sử. Chỉ tin nháp đã hiển thị lưu thành công; nội dung chưa kịp gửi khi mất kết nối có thể chưa có trên server.
 - **Giọng nói:** Web Speech API với `vi-VN`/`en-US`, có đọc câu hỏi bằng TTS. Mở **Giọng đọc và tốc độ** để chọn giọng và tốc độ phù hợp; ứng dụng chỉ chọn giọng cùng ngôn ngữ, chuẩn hóa ký hiệu kỹ thuật phổ biến khi đọc và chờ câu hỏi được kiểm tra xong mới phát. Nếu thiếu giọng phù hợp, giao diện thông báo. Quyền microphone và hỗ trợ của trình duyệt quyết định khả năng nhận dạng; vẫn có thể nhập văn bản. Browser có thể dùng dịch vụ nhận dạng của nhà cung cấp; ứng dụng không lưu audio.
-- **Báo cáo:** điểm 5 tiêu chí, trích dẫn câu trả lời, điểm mạnh/yếu, câu trả lời viết lại, lý do sửa, verdict, readiness và kế hoạch luyện tập. Phần cách nói được tính từ transcript/sự kiện trình duyệt, độc lập với điểm nội dung.
-- **Tổng quan/Lịch sử:** lọc theo vị trí/ngôn ngữ/cấp độ khi có hỗ trợ, biểu đồ điểm và delivery, heatmap kỹ năng, gợi ý câu hỏi và nút Luyện điểm yếu. Timeline cho đánh dấu câu tốt/cần luyện, so sánh hai buổi cạnh nhau.
+- **Báo cáo:** điểm 5 tiêu chí, trích dẫn câu trả lời, điểm mạnh/yếu, câu trả lời viết lại, lý do sửa, verdict, readiness và kế hoạch luyện tập. Phần cách nói được tính từ transcript/sự kiện trình duyệt, độc lập với điểm nội dung. Tab **Tiến bộ** so với buổi hoàn chỉnh liền trước cùng vị trí, cấp độ, ngôn ngữ, loại phỏng vấn và rubric (theo `EndedAt`, không có thì `CreatedAt`): điểm tổng, năm tiêu chí (cùng công thức radar), từng chủ đề, kèm thống kê câu yếu của sinh viên trên mọi buổi. Buổi đầu và báo cáo tạm thời không so.
+- **Luyện điểm yếu:** `/Practice` liệt kê câu đang luyện và đã vững. Câu dưới 5 điểm tự vào sau khi chấm; câu khác tick "Cần luyện thêm" ở Timeline. Mỗi lần luyện được AI chấm riêng. Đạt từ 7 ở câu gốc thì AI ra một câu tương tự cùng chủ đề; đạt từ 7 ở câu tương tự mới là "Đã vững", dưới 7 thì quay về câu gốc. Điểm luyện lại không đổi điểm buổi, báo cáo hay phần tiến bộ.
+- **Tổng quan/Lịch sử:** lọc theo vị trí/ngôn ngữ/cấp độ khi có hỗ trợ, biểu đồ điểm (mỗi bối cảnh đủ năm yếu tố là một đường) và delivery, heatmap kỹ năng, gợi ý câu hỏi và thẻ Luyện điểm yếu. Timeline cho đánh dấu câu tốt/cần luyện, so sánh hai buổi cạnh nhau; trang so sánh cảnh báo khi khác bối cảnh.
 - **Lớp của tôi:** nhập mã lớp và đồng ý chia sẻ lịch sử với giảng viên; làm bài tập được giao, nộp buổi đủ điều kiện, đọc nhận xét.
 
 ### Giảng viên
 
-Tạo lớp, chia sẻ mã lớp, giao bài có hạn nộp theo UTC+7 và cấu hình phỏng vấn cố định. Xem dashboard lớp, tiến bộ từng sinh viên, kỹ năng yếu, báo cáo và thêm nhận xét. Cảnh báo hiện khi không luyện ít nhất 14 ngày hoặc 3 buổi hoàn chỉnh gần nhất đều dưới 5 điểm. Xuất **CSV UTF-8 mở được bằng Excel**, chưa có xuất workbook `.xlsx` riêng.
+Tạo lớp, chia sẻ mã lớp, giao bài có hạn nộp theo UTC+7 và cấu hình phỏng vấn cố định. Xem dashboard lớp, kỹ năng yếu, báo cáo và thêm nhận xét. Trang sinh viên có thống kê luyện điểm yếu (không có nội dung bài luyện lại), biểu đồ tiến bộ tách theo bối cảnh, chi tiết buổi gần nhất so với buổi trước và chênh lệch điểm tổng của các buổi khác. Chỉ xem được sinh viên đang thuộc lớp; lớp đã đóng vẫn xem được. Sinh viên đã bị mời khỏi lớp thì chỉ còn xem báo cáo bài đã nộp, không có phần tiến bộ. Cảnh báo hiện khi không luyện ít nhất 14 ngày hoặc 3 buổi hoàn chỉnh gần nhất đều dưới 5 điểm. Xuất **CSV UTF-8 mở được bằng Excel**, chưa có xuất workbook `.xlsx` riêng.
 
 Buổi nộp bài phải hoàn thành đầy đủ sau khi bài được tạo, đúng vị trí/cấp độ/ngôn ngữ/loại/số câu và phiên bản rubric. Mỗi buổi chỉ nộp một lần cho một bài tập; có thể luyện buổi khác để nộp lại. Bài nộp sau hạn được ghi là trễ. Lớp đóng giữ lịch sử nhưng không nhận tham gia/nộp bài mới.
 
@@ -310,7 +324,7 @@ Bộ giọng đọc bổ sung **13 kiểm thử chức năng**: chờ danh sách
 
 Các bài kiểm thử phòng luyện kiểm tra transcript cuối khi dừng microphone, khóa thao tác khi gửi, callback nhận dạng đến muộn, lưu nháp tuần tự, Monaco tải chậm, SSE chia nhỏ, browser từ chối lưu nháp cục bộ, không đọc nội dung chưa được kiểm tra và tiến độ hoàn tất. Chúng dùng môi trường browser giả lập để kiểm tra quy tắc, không thay cho thử microphone thật.
 
-Năm migration `InitialCreate`, `AddSkillGapSnapshot`, `AddSessionAiProvider`, `AddAccountEmailConfirmation` và `AddPersonalAiSettings` được giao trong `src/AiInterview.Infrastructure/Persistence/Migrations`. Migration thứ ba ghi nhà cung cấp AI của từng buổi; các buổi cũ được gán Gemini. Migration thứ tư thêm quy tắc xác nhận email và thời điểm yêu cầu gửi thư, giữ nguyên trạng thái xác nhận của tài khoản cũ. Migration **`20261013105437_AddPersonalAiSettings`** tạo bảng `UserAiSettings` để lưu kết nối cá nhân đã mã hóa; tài khoản chưa thiết lập vẫn dùng cấu hình hệ thống. Áp dụng bằng `Run.ps1 -MigrateOnly` trước khi chạy bản mới. Dùng CLI EF khi cần xuất script hoặc phát triển migration mới:
+Chín migration được giao trong `src/AiInterview.Infrastructure/Persistence/Migrations`, mới nhất là **`20261205132109_AddPracticeVariant`**: thêm cột `VariantQuestion` cho `WeakQuestions` và `PracticeAttempts`. Migration `20261204030242_AddWeakPracticeCvAndClassBank` thêm bảng `WeakQuestions`, `PracticeAttempts`, cột đồng ý AI trên tài khoản, `Sessions.UsesCvItems`, `Turns.CvEvidence`, và hai cột `Questions.ClassId`, `Questions.SuggestedAnswer` có trong DB nhưng chưa dùng. Các migration trước gồm `InitialCreate`, `AddSkillGapSnapshot`, `AddSessionAiProvider`, `AddAccountEmailConfirmation`, `AddPersonalAiSettings`, `AddSecurityLimitsAndAiUsage`, `AddClassBans`. Migration thứ ba ghi nhà cung cấp AI của từng buổi; các buổi cũ được gán Gemini. Migration thứ tư thêm quy tắc xác nhận email và thời điểm yêu cầu gửi thư, giữ nguyên trạng thái xác nhận của tài khoản cũ. Migration `20261013105437_AddPersonalAiSettings` tạo bảng `UserAiSettings`; bảng này nay không còn được dùng. Áp dụng bằng `Run.ps1 -MigrateOnly` trước khi chạy bản mới. Dùng CLI EF khi cần xuất script hoặc phát triển migration mới:
 
 ```powershell
 dotnet tool restore
@@ -330,13 +344,14 @@ Lệnh xuất script không áp dụng thay đổi vào DB. Nếu dùng `dotnet 
 | Không đăng nhập được tài khoản mẫu | Cấu hình/tài khoản | Đặt Seed:Password trước khi seed lần đầu; đổi giá trị này không reset tài khoản cũ; sau 5 lần sai có thể bị khóa 10 phút |
 | Đăng ký báo chờ thiết lập email | Cấu hình email | Chạy `Configure-Email.ps1` trên máy riêng rồi khởi động lại; tài khoản cũ vẫn đăng nhập được |
 | Tài khoản mới chưa đăng nhập được hoặc chưa nhận thư | Xác nhận email | Kiểm tra hộp thư/thư rác, mở liên kết xác nhận; gửi lại sau ít nhất 60 giây. Xem `docs/EMAIL.vi.md` nếu SMTP hoặc URL sai |
-| Đã có key nhưng AI vẫn lỗi | Dịch vụ/cấu hình | Mở Cài đặt AI, kiểm tra nguồn key/model và bấm Kiểm tra kết nối đã lưu; bước này thử tạo mẫu và hiển thị nguyên nhân lỗi trước khi quay lại buổi |
-| Key cá nhân không đọc được sau khi chuyển máy/thư mục | Khóa mã hóa | Khôi phục đúng Data Protection key ring và danh tính ứng dụng hoặc nhập lại key tại Cài đặt AI; xem docs/AI-SETTINGS.vi.md |
-| Hết tín dụng hoặc chạm giới hạn chi tiêu | Hạn mức tài khoản | Kiểm tra Billing/Limits của nhà cung cấp và xử lý số dư/hạn mức, hoặc chủ động chuyển nhà cung cấp trong Cài đặt AI. Bấm thử lại liên tục không khôi phục hạn mức |
+| Trang báo "AI chưa sẵn sàng" | Cấu hình máy chủ | Người vận hành kiểm tra `AI:Provider`, key, model và `AiQuota:SystemKeyEnabled`, rồi khởi động lại |
+| Đã đăng nhập nhưng chưa dùng được AI | Email/đồng ý | Tài khoản tự đăng ký: xác nhận email (cần SMTP). Mọi tài khoản: bấm đồng ý gửi dữ liệu |
+| Đã có key nhưng AI vẫn lỗi | Dịch vụ/cấu hình | Kiểm tra key/model/hạn mức trên tài khoản nhà cung cấp và trang `/AiUsage`, rồi thử một buổi ngắn |
+| Hết tín dụng hoặc chạm giới hạn chi tiêu | Hạn mức tài khoản | Người vận hành kiểm tra Billing/Limits của nhà cung cấp và xử lý số dư/hạn mức, hoặc đổi `AI:Provider`. Bấm thử lại liên tục không khôi phục hạn mức |
 | Gọi quá nhanh, timeout hoặc JSON AI không hợp lệ | Dịch vụ | Giữ nguyên buổi, chờ theo thông báo rồi thử lại. Câu trả lời đã lưu và các lượt đã chấm được giữ |
 | Microphone không hoạt động | Browser/thiết bị | Dùng localhost hoặc HTTPS, cấp quyền microphone, kiểm tra thiết bị và hỗ trợ Web Speech; chuyển sang nhập văn bản |
 | Giọng đọc không phù hợp hoặc không có giọng | Browser/thiết bị | Mở **Giọng đọc và tốc độ**, chọn giọng Việt/Anh phù hợp và điều chỉnh tốc độ; giọng khả dụng phụ thuộc trình duyệt và hệ điều hành |
-| Buổi cũ yêu cầu xác nhận sau đổi AI | Cấu hình/đồng ý dữ liệu | Kiểm tra tên nhà cung cấp mới và xác nhận trong phòng luyện nếu muốn gửi dữ liệu buổi đó để tiếp tục |
+| Được hỏi đồng ý lại sau khi đổi AI | Cấu hình/đồng ý dữ liệu | Kiểm tra tên nhà cung cấp mới và đồng ý một lần nếu muốn tiếp tục |
 | PDF không trích xuất được | Định dạng | Dùng PDF chọn/copy được chữ hoặc DOCX; PDF scan/mật khẩu/file hỏng cần xuất lại |
 | Không có buổi để nộp bài | Quy tắc nghiệp vụ | Mở bài tập và tạo buổi theo cấu hình của bài; hoàn thành mọi câu chính, không kết thúc sớm |
 | Sửa config mà giá trị không đổi | Ưu tiên cấu hình | Kiểm tra environment/user-secrets ghi đè, rồi khởi động lại app |
@@ -345,7 +360,7 @@ Khi gửi ảnh lỗi để được hỗ trợ: gửi trang đang thao tác, c�
 
 ## Triển khai ngoài máy cá nhân
 
-Dùng `dotnet publish src/AiInterview.Web -c Release` và cấu hình host ASP.NET Core phù hợp. Đặt Production, HTTPS, host hợp lệ trong `AllowedHosts`, connection string và API key hệ thống ở cấu hình bí mật. Dùng SQL Server riêng với tài khoản ít quyền cần thiết. **Sao lưu database cùng Data Protection key ring** và bảo toàn danh tính ứng dụng/quyền giải mã khi chuyển máy hoặc thư mục; chỉ sao lưu SQL không đủ để khôi phục API key cá nhân. Xem [vận hành khóa mã hóa](docs/AI-SETTINGS.vi.md). Áp dụng migration có kiểm soát trước khi mở ứng dụng, không bật tự migrate trên nhiều instance cùng lúc.
+Dùng `dotnet publish src/AiInterview.Web -c Release` và cấu hình host ASP.NET Core phù hợp. Đặt Production, HTTPS, host hợp lệ trong `AllowedHosts`, connection string và API key hệ thống ở cấu hình bí mật. Dùng SQL Server riêng với tài khoản ít quyền cần thiết. **Sao lưu database cùng Data Protection key ring** (bảo vệ cookie đăng nhập và liên kết xác nhận email) và bảo toàn danh tính ứng dụng/quyền giải mã khi chuyển máy hoặc thư mục. Bật SMTP để người dùng xác nhận email và dùng được AI. Áp dụng migration có kiểm soát trước khi mở ứng dụng, không bật tự migrate trên nhiều instance cùng lúc.
 
 Đặt `Seed:Enabled=false`, `Database:AutoMigrate=false` cho vận hành thông thường; cấp tài khoản quản trị theo quy trình của môi trường, không công bố tài khoản demo. Nếu bootstrap role/danh mục bằng seed, chủ động bật seed cho bước migration rồi tắt lại; seed Production không tạo tài khoản demo.
 

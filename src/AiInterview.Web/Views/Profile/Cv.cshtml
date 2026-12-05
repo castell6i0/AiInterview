@@ -1,9 +1,9 @@
 @model CvDetailModel
-@{ ViewData["Title"] = "Xem CV"; }
+@{ ViewData["Title"] = "Xem CV"; var aiBlocked = Model.Ai.Access is AiAccess.Unavailable or AiAccess.EmailUnconfirmed; }
 <a asp-action="Index" class="btn btn-secondary btn-back"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-back" /></svg>Hồ sơ & mục tiêu</a>
-<div class="page-heading"><div><h1>@Model.Cv.FileName</h1><p>Phiên bản #@Model.Cv.Id · @Ui.Time(Model.Cv.CreatedAt) (UTC+7)</p></div><a asp-controller="Interviews" asp-action="Create" asp-route-cvProfileId="@Model.Cv.Id" class="btn btn-primary">Luyện với CV này</a></div>
+<div class="page-heading"><div><h1>@Model.Cv.FileName</h1><p>Phiên bản #@Model.Cv.Id · @Ui.Time(Model.Cv.CreatedAt) (UTC+7)</p></div><a asp-controller="Interviews" asp-action="Cv" asp-route-cvProfileId="@Model.Cv.Id" class="btn btn-primary">Phỏng vấn theo CV này</a></div>
 @await Html.PartialAsync("_Messages")
-@if (TempData["ProfileAiSettingsNeeded"] is true) { <p class="mb-4"><a asp-controller="AiSettings" asp-action="Index" asp-route-returnUrl="@Url.Action("Cv", "Profile", new { id = Model.Cv.Id })" class="btn btn-secondary">Sửa kết nối AI rồi quay lại CV này →</a></p> }
+<partial name="_AiNotice" model="Model.Ai" />
 <div class="row g-4">
     <section class="col-lg-5"><div class="card"><div class="card-body p-4">
         <h2 class="h4">Kỹ năng, dự án & kinh nghiệm</h2>
@@ -15,11 +15,8 @@
             <h3 class="h6 mt-4">Dự án</h3><ul>@foreach (var project in Model.Analysis.Projects) { <li class="mb-2">@project</li> }</ul>
             <h3 class="h6 mt-4">Kinh nghiệm</h3><ul>@foreach (var experience in Model.Analysis.Experience) { <li class="mb-2">@experience</li> }</ul>
         } else { <p class="text-muted">Nội dung đã lưu. Phân tích để tổng hợp các kỹ năng, dự án và kinh nghiệm được nêu trong CV.</p> }
-        @if (!Model.AiConfigured) { <div class="alert alert-warning"><p>@ActiveAi.Provider chưa được kết nối. Nội dung CV đã được lưu.</p><div class="support-actions"><a asp-controller="AiSettings" asp-action="Index" asp-route-returnUrl="@Url.Action("Cv", "Profile", new { id = Model.Cv.Id })" class="btn btn-secondary btn-sm">Mở Cài đặt AI để nhập key →</a></div></div> }
         <form asp-action="AnalyzeCv" asp-route-id="@Model.Cv.Id" method="post" class="mt-4">
-            <input type="hidden" name="ConsentedProvider" value="@ActiveAi.Provider" />
-            <div class="form-check mb-3"><input type="checkbox" name="Consent" value="true" id="cvConsent" required class="form-check-input" /><label for="cvConsent" class="form-check-label">Tôi đồng ý gửi nội dung CV này tới @ActiveAi.Provider để phân tích.</label></div>
-            <button class="btn btn-primary" type="submit" disabled="@(!Model.AiConfigured)">@(Model.Analysis is null ? "Phân tích CV" : "Phân tích lại")</button>
+            <button class="btn btn-primary" type="submit" disabled="@aiBlocked" aria-describedby="@(aiBlocked ? "aiNotice" : null)">@(Model.Analysis is null ? "Phân tích CV" : "Phân tích lại")</button>
             <p class="form-text mt-2">Nếu AI gặp lỗi, nội dung và kết quả đã lưu vẫn được giữ lại để thử lại.</p>
         </form>
     </div></div></section>

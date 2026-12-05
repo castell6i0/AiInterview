@@ -24,6 +24,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
     public DbSet<SkillTag> SkillTags => Set<SkillTag>();
     public DbSet<QuestionBank> Questions => Set<QuestionBank>();
     public DbSet<QuestionSkillTag> QuestionSkillTags => Set<QuestionSkillTag>();
+    public DbSet<WeakQuestion> WeakQuestions => Set<WeakQuestion>();
+    public DbSet<PracticeAttempt> PracticeAttempts => Set<PracticeAttempt>();
     public DbSet<Classroom> Classes => Set<Classroom>();
     public DbSet<ClassMember> ClassMembers => Set<ClassMember>();
     public DbSet<ClassBan> ClassBans => Set<ClassBan>();
@@ -35,6 +37,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
     {
         base.OnModelCreating(model);
         model.Entity<ApplicationUser>().Property(x => x.FullName).HasMaxLength(160);
+        model.Entity<ApplicationUser>().Property(x => x.AiConsentProvider).HasMaxLength(20);
         model.Entity<UserAiSettings>(e =>
         {
             e.HasKey(x => x.UserId);
@@ -113,6 +116,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
             e.HasOne<InterviewTurn>().WithMany().HasForeignKey(x => x.ParentTurnId);
             e.Property(x => x.SkillTags).HasMaxLength(1000);
             e.Property(x => x.CodeLanguage).HasMaxLength(60);
+            e.Property(x => x.CvEvidence).HasMaxLength(1000);
             e.HasIndex(x => new { x.SessionId, x.SequenceNumber }).IsUnique();
             e.HasIndex(x => new { x.SessionId, x.MainQuestionNumber });
             e.ToTable(t =>
@@ -176,6 +180,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
         model.Entity<QuestionBank>(e =>
         {
             e.HasOne(x => x.Position).WithMany().HasForeignKey(x => x.PositionId);
+            e.HasOne(x => x.Class).WithMany().HasForeignKey(x => x.ClassId);
             e.Property(x => x.CompanyType).HasMaxLength(60);
             e.HasMany(x => x.Tags).WithOne(x => x.Question).HasForeignKey(x => x.QuestionBankId);
             e.HasIndex(x => new { x.PositionId, x.Level, x.Language, x.Kind, x.IsActive });
@@ -184,6 +189,40 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
         {
             e.HasKey(x => new { x.QuestionBankId, x.SkillTagId });
             e.HasOne(x => x.Skill).WithMany().HasForeignKey(x => x.SkillTagId);
+        });
+        model.Entity<WeakQuestion>(e =>
+        {
+            e.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.StudentId);
+            e.HasOne(x => x.SourceTurn).WithMany().HasForeignKey(x => x.SourceTurnId);
+            e.HasOne(x => x.QuestionBank).WithMany().HasForeignKey(x => x.QuestionBankId);
+            e.HasOne(x => x.Position).WithMany().HasForeignKey(x => x.PositionId);
+            e.HasOne(x => x.RubricVersion).WithMany().HasForeignKey(x => x.RubricVersionId);
+            e.Property(x => x.SkillTags).HasMaxLength(1000);
+            e.Property(x => x.CodeLanguage).HasMaxLength(60);
+            e.Property(x => x.FirstScore).HasPrecision(5, 2);
+            e.Property(x => x.LastScore).HasPrecision(5, 2);
+            e.Property(x => x.RowVersion).IsRowVersion();
+            e.HasIndex(x => x.SourceTurnId).IsUnique().HasFilter("[SourceTurnId] IS NOT NULL");
+            e.HasIndex(x => new { x.StudentId, x.QuestionBankId }).IsUnique().HasFilter("[QuestionBankId] IS NOT NULL");
+            e.HasIndex(x => new { x.StudentId, x.Status });
+            e.HasMany(x => x.Attempts).WithOne(x => x.WeakQuestion).HasForeignKey(x => x.WeakQuestionId);
+            e.ToTable(t =>
+            {
+                t.HasCheckConstraint("CK_WeakQuestion_Source", "([SourceTurnId] IS NOT NULL AND [QuestionBankId] IS NULL) OR ([SourceTurnId] IS NULL AND [QuestionBankId] IS NOT NULL)");
+                t.HasCheckConstraint("CK_WeakQuestion_Scores", "([FirstScore] IS NULL OR [FirstScore] BETWEEN 0 AND 10) AND ([LastScore] IS NULL OR [LastScore] BETWEEN 0 AND 10)");
+                t.HasCheckConstraint("CK_WeakQuestion_AttemptCount", "[AttemptCount] >= 0");
+            });
+        });
+        model.Entity<PracticeAttempt>(e =>
+        {
+            e.Property(x => x.OverallScore).HasPrecision(5, 2);
+            e.Property(x => x.Model).HasMaxLength(120);
+            e.HasIndex(x => new { x.WeakQuestionId, x.AttemptNumber }).IsUnique();
+            e.ToTable(t =>
+            {
+                t.HasCheckConstraint("CK_PracticeAttempt_Score", "[OverallScore] BETWEEN 0 AND 10");
+                t.HasCheckConstraint("CK_PracticeAttempt_Number", "[AttemptNumber] > 0");
+            });
         });
         model.Entity<Classroom>(e =>
         {

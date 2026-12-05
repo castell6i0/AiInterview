@@ -73,7 +73,7 @@ function sse(text, splitEveryByte = false) {
     }) } };
 }
 
-function roomHarness({ coding = false, pending = true, main = 1, completed = 0, autoRead = false, startedAt = new Date().toISOString(), endedAt = null, storageFails = false, fetch: handler } = {}) {
+function roomHarness({ coding = false, cvEvidence = null, pending = true, main = 1, completed = 0, autoRead = false, startedAt = new Date().toISOString(), endedAt = null, storageFails = false, aiBlocked = false, hasAnswers, fetch: handler } = {}) {
     const clock = timers(), nodes = new Map(), requests = [], scripts = [], storage = new Map(), spoken = [];
     let now = Date.now();
     class ClockDate extends Date { static now() { return now; } }
@@ -81,8 +81,8 @@ function roomHarness({ coding = false, pending = true, main = 1, completed = 0, 
         if (!nodes.has(id)) nodes.set(id, { id, value: '', textContent: '', hidden: false, disabled: false, checked: false, style: {}, events: {}, classList: { add() {}, remove() {}, toggle() {} }, attributes: {}, setAttribute(name, value) { this.attributes[name] = value; }, addEventListener(name, fn) { this.events[name] = fn; } });
         return nodes.get(id);
     }
-    const turn = { id: 'turn-1', isCoding: coding, codeLanguage: 'csharp', question: 'Câu hỏi?', mainQuestionNumber: main, followUpDepth: 0, answer: '' };
-    node('roomConfig').textContent = JSON.stringify({ sessionId: 'session-1', pending: pending ? turn : null, ready: false, planned: 5, completedMainCount: completed, language: 'vi-VN', voice: true, startedAt, endedAt });
+    const turn = { id: 'turn-1', isCoding: coding, codeLanguage: 'csharp', question: 'Câu hỏi?', mainQuestionNumber: main, followUpDepth: 0, cvEvidence, answer: '' };
+    node('roomConfig').textContent = JSON.stringify({ sessionId: 'session-1', pending: pending ? turn : null, ready: false, planned: 5, completedMainCount: completed, language: 'vi-VN', voice: true, startedAt, endedAt, aiBlocked, hasAnswers });
     node('autoRead').checked = autoRead;
     node('roomError').hidden = true;
     let speech, editor, resolveMonaco, interval;
@@ -174,6 +174,29 @@ test('SSE recognizes CRLF framing and UTF-8 when every byte arrives in a separat
     assert.equal(h.node('answerPanel').hidden, false); assert.equal(h.node('roomError').hidden, true);
 });
 
+test('the CV item follows each question as text and hides while the next question is prepared', async () => {
+    const gate = deferred(), item = 'Dự án <b>InterviewLab</b> với ASP.NET Core';
+    const followUp = { id: 'turn-2', question: 'Bạn kiểm thử phần đó thế nào?', mainQuestionNumber: 1, followUpDepth: 1, isCoding: false, cvEvidence: null };
+    const h = roomHarness({ cvEvidence: item, fetch: async request => request.url.includes('/Stream/') ? (await gate.promise, sse(`event: question
+data: ${JSON.stringify(followUp)}
+
+`)) : ok() });
+    assert.equal(h.node('cvSource').hidden, false); assert.equal(h.node('cvSourceText').textContent, item);
+    h.edit('answer'); const sending = h.click('answerButton'); await flush();
+    assert.ok(h.requests.some(r => r.url.includes('/Stream/'))); assert.equal(h.node('cvSource').hidden, true);
+    gate.resolve(); await sending; await flush();
+    assert.equal(h.node('questionText').textContent, followUp.question);
+    assert.equal(h.node('cvSource').hidden, true); assert.equal(h.node('cvSourceText').textContent, '');
+    const next = { id: 'turn-3', question: 'Hãy kể về kỹ năng SQL của bạn.', mainQuestionNumber: 2, followUpDepth: 0, isCoding: false, cvEvidence: 'SQL' };
+    const second = roomHarness({ pending: false, fetch: () => sse(`event: question
+data: ${JSON.stringify(next)}
+
+`) });
+    second.node('cvSource').hidden = true;
+    await second.click('nextButton');
+    assert.equal(second.node('cvSource').hidden, false); assert.equal(second.node('cvSourceText').textContent, 'SQL');
+});
+
 test('denied browser storage cannot turn an acknowledged answer into a failed submission', async () => {
     const h = roomHarness({ storageFails: true }); h.edit('answer'); await h.click('answerButton');
     assert.equal(h.requests.filter(item => item.url.includes('/Answer/')).length, 1);
@@ -206,28 +229,42 @@ test('failed AI validation clears the provisional question and leaves a usable r
     assert.match(h.node('questionText').textContent, /Nội dung đã gửi được giữ nguyên/);
 });
 
-test('saved credential and quota errors expose settings recovery while keeping the interview retryable', async () => {
-    for (const code of ['authentication', 'model_unavailable', 'quota_daily', 'quota_exhausted', 'not_configured']) {
+test('server AI errors explain who can fix them and offer a link only when the student can act', async () => {
+    const room = encodeURIComponent('/Interviews/Room/session-1');
+    for (const [code, title, text, link] of [
+        ['authentication', /AI chưa sẵn sàng/, /Liên hệ quản trị viên/],
+        ['model_unavailable', /AI chưa sẵn sàng/, /Liên hệ quản trị viên/],
+        ['configuration', /AI chưa sẵn sàng/, /Liên hệ quản trị viên/],
+        ['system_disabled', /AI chưa sẵn sàng/, /Liên hệ quản trị viên/],
+        ['not_configured', /AI chưa sẵn sàng/, /Liên hệ quản trị viên/],
+        ['quota_daily', /Đã hết lượt AI/, /Connection needs attention Buổi luyện vẫn được giữ/],
+        ['quota_exhausted', /Đã hết lượt AI/, /Buổi luyện vẫn được giữ/],
+        ['system_quota_daily', /Đã hết lượt AI/, /Buổi luyện vẫn được giữ/],
+        ['system_quota_monthly', /Đã hết lượt AI/, /Buổi luyện vẫn được giữ/],
+        ['consent_required', /Cần đồng ý/, /Đọc và đồng ý/, ['Đọc và đồng ý', `/AiConsent?returnUrl=${room}`]],
+        ['email_unconfirmed', /Xác nhận email/, /Xác nhận email rồi quay lại/, ['Xác nhận email', '/Account/CheckEmail']]
+    ]) {
         const message = 'Connection needs attention';
         const h = roomHarness({ pending: false, fetch: () => sse(`event: error\ndata: ${JSON.stringify({ code, message })}\n\n`) });
         await h.click('nextButton');
         assert.equal(h.node('roomErrorMessage').textContent, message);
-        assert.equal(h.node('roomAiSettings').hidden, false, code);
-        assert.match(h.node('nextActionTitle').textContent, /Kiểm tra kết nối/);
-        assert.match(h.node('nextActionText').textContent, /Mở Cài đặt AI/);
-        assert.doesNotMatch(h.node('nextActionText').textContent, /Bấm Thử nhận câu hỏi lại/);
+        assert.equal(h.node('roomAiAction').hidden, !link, code);
+        if (link) assert.deepEqual([h.node('roomAiAction').textContent, h.node('roomAiAction').href], link);
+        assert.match(h.node('nextActionTitle').textContent, title);
+        assert.match(h.node('nextActionText').textContent, text);
+        assert.doesNotMatch(h.node('nextActionText').textContent, /Cài đặt AI|Bấm Thử nhận câu hỏi lại/);
         assert.equal(h.node('nextButton').hidden, false);
         assert.equal(h.node('nextButton').disabled, false);
         assert.equal(h.requests.length, 1);
     }
 });
 
-test('transient and internal AI errors retain retry without falsely requesting a key change', async () => {
+test('transient and internal AI errors retain retry without falsely blaming the account', async () => {
     for (const code of ['timeout', 'network', 'invalid_response', 'schema_rejected', 'server_error']) {
         const h = roomHarness({ pending: false, fetch: () => sse(`event: error\ndata: ${JSON.stringify({ code, message: 'Retry later' })}\n\n`) });
         await h.click('nextButton');
         assert.equal(h.node('roomError').hidden, false);
-        assert.equal(h.node('roomAiSettings').hidden, true, code);
+        assert.equal(h.node('roomAiAction').hidden, true, code);
         assert.equal(h.node('nextButton').disabled, false);
     }
 });
@@ -236,15 +273,40 @@ test('retry clears old connection recovery after receiving a valid question', as
     let calls = 0;
     const question = { id: 'turn-2', question: 'Recovered question', mainQuestionNumber: 1, followUpDepth: 0, isCoding: false };
     const h = roomHarness({ pending: false, fetch: () => ++calls === 1
-        ? sse('event: error\ndata: {"code":"authentication","message":"Reconnect"}\n\n')
+        ? sse('event: error\ndata: {"code":"consent_required","message":"Reconnect"}\n\n')
         : sse(`event: question\ndata: ${JSON.stringify(question)}\n\n`) });
     await h.click('nextButton');
-    assert.equal(h.node('roomAiSettings').hidden, false);
+    assert.equal(h.node('roomAiAction').hidden, false);
     await h.click('nextButton');
     assert.equal(h.node('roomError').hidden, true);
-    assert.equal(h.node('roomAiSettings').hidden, true);
+    assert.equal(h.node('roomAiAction').hidden, true);
     assert.equal(h.node('questionText').textContent, question.question);
     assert.equal(h.node('answerPanel').hidden, false);
+});
+
+test('a blocked AI account cannot request a question but can still answer and end the interview', async () => {
+    const h = roomHarness({ pending: false, aiBlocked: true });
+    h.tick();
+    assert.equal(h.node('nextButton').disabled, true);
+    assert.equal(h.node('evaluateButton').disabled, true);
+    assert.equal(h.node('endButton').disabled, false);
+    const answering = roomHarness({ aiBlocked: true });
+    answering.tick();
+    assert.equal(answering.node('answerButton').disabled, false);
+});
+
+test('a blocked AI account can still get the report of a session without any answer', async () => {
+    const h = roomHarness({ aiBlocked: true, hasAnswers: false });
+    h.tick();
+    assert.equal(h.node('evaluateButton').disabled, false);
+    assert.equal(h.node('nextButton').disabled, true);
+    const answering = roomHarness({ aiBlocked: true, hasAnswers: false });
+    answering.edit('Một câu trả lời'); await answering.click('answerButton');
+    answering.tick();
+    assert.equal(answering.node('evaluateButton').disabled, true);
+    const answered = roomHarness({ aiBlocked: true, hasAnswers: true });
+    answered.tick();
+    assert.equal(answered.node('evaluateButton').disabled, true);
 });
 
 test('the acknowledged fifth answer updates progress to five before showing the report button', async () => {
@@ -279,7 +341,7 @@ test('stream 429 uses countdown, blocks rapid retry, then enables manual retry w
     await h.click('nextButton');
     assert.match(h.node('roomErrorMessage').textContent, /chờ 3 giây/);
     assert.equal(h.node('nextButton').disabled, true);
-    assert.equal(h.node('roomAiSettings').hidden, true);
+    assert.equal(h.node('roomAiAction').hidden, true);
     await h.click('nextButton'); assert.equal(attempts, 1);
     h.advance(2000); assert.match(h.node('roomErrorMessage').textContent, /chờ 1 giây/);
     h.advance(1000); assert.equal(h.node('nextButton').disabled, false); assert.equal(attempts, 1);
@@ -346,12 +408,12 @@ test('AI question and provisional content are rendered as inert text even when t
     assert.equal(h.node('questionText').textContent, payload); assert.equal(h.node('roomError').hidden, true);
 });
 
-test('provider transient throttle in SSE waits without immediate regeneration or asking for a new key', async () => {
+test('provider transient throttle in SSE waits without immediate regeneration or an account action link', async () => {
     for (const code of ['quota','rate_limit','system_concurrency']) {
         const h=roomHarness({pending:false,fetch:()=>sse(`event: error\ndata: ${JSON.stringify({code,message:'Thử lại sau',retryAfterSeconds:7})}\n\n`)});
         await h.click('nextButton');
         assert.match(h.node('roomErrorMessage').textContent,/chờ 7 giây/);
-        assert.equal(h.node('nextButton').disabled,true);assert.equal(h.node('roomAiSettings').hidden,true);
+        assert.equal(h.node('nextButton').disabled,true);assert.equal(h.node('roomAiAction').hidden,true);
         await h.click('nextButton');assert.equal(h.requests.length,1);
         h.advance(7000);assert.equal(h.node('nextButton').disabled,false);
     }

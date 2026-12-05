@@ -4,15 +4,15 @@
 
 ## Chuyển Gemini hoặc OpenAI
 
-Người dùng nhập key ngay tại **Cài đặt AI** trên website. Danh sách **Chọn model có hạn mức miễn phí** chỉ gợi ý Gemini; có thể tự sửa **Tên model · có thể tự nhập**, rồi bấm **Lưu & kiểm tra model** để lưu và thử tạo mẫu bằng cấu hình vừa chọn. **Chỉ lưu** không gọi API. Hạn mức miễn phí phụ thuộc tài khoản; dự án trả phí vẫn tính phí theo gói đang dùng. Kết nối OpenAI cũ được giữ để quản lý, không có trong danh sách model miễn phí. Xem [hướng dẫn cài đặt AI](AI-SETTINGS.vi.md).
+> **Cập nhật 04/12/2026:** người dùng không nhập key trên web; trang **Cài đặt AI** đã bỏ. Toàn bộ website dùng một kết nối AI chung do người vận hành đặt. Người dùng xác nhận email và đồng ý gửi dữ liệu một lần trước khi dùng AI. Xem [AI trong InterviewLab](AI-SETTINGS.vi.md).
 
-Các bước dưới đây dành cho người vận hành cấu hình kết nối dùng chung.
+Các bước dưới đây dành cho người vận hành. Không ghi giá trị key thật vào tài liệu hay tin nhắn.
 
 1. Trong thư mục có `AiInterview.sln`, chạy `Configure.ps1`.
 2. Ở câu hỏi nhà cung cấp, nhập `OpenAI` hoặc `Gemini`. Enter giữ lựa chọn hiện tại; source mới mặc định dùng Gemini.
 3. Nhập API key của đúng nhà cung cấp. Key được nhập ẩn; Enter giữ key đã có của **nhà cung cấp vừa chọn**. Key của nhà cung cấp khác không bị xóa và không được dùng thay thế.
 4. Enter ở mật khẩu mẫu và connection string nếu muốn giữ nguyên tài khoản/kết nối hiện có. Chọn model được tài khoản của bạn cấp quyền.
-5. Khởi động lại ứng dụng, mở **Cài đặt AI** để xem đúng tên nhà cung cấp và model. Bấm **Kiểm tra kết nối đã lưu** để thử tạo phản hồi mẫu ngắn, rồi chạy một buổi ngắn với dữ liệu mẫu trước khi dùng CV cá nhân.
+5. Khởi động lại ứng dụng. Đăng nhập tài khoản sinh viên đã xác nhận email, đồng ý gửi dữ liệu cho đúng nhà cung cấp vừa chọn, rồi chạy một buổi ngắn với dữ liệu mẫu trước khi dùng CV cá nhân.
 
 | Cấu hình | Gemini | OpenAI |
 |---|---|---|
@@ -24,15 +24,17 @@ Các bước dưới đây dành cho người vận hành cấu hình kết nố
 
 `gpt-4.1-mini` có tài liệu chính thức tại [OpenAI Docs](https://developers.openai.com/api/docs/models/gpt-4.1-mini). Hạn mức, quyền truy cập và phí cần kiểm tra trên tài khoản của bạn. Phạm vi gọi API thật đã thực hiện được ghi trong [VERIFICATION.md](VERIFICATION.md). Bộ test adapter chỉ chứng minh xử lý giao thức, không chứng minh độ hay hoặc độ ổn định của model trong mọi buổi phỏng vấn.
 
-Việc đổi nhà cung cấp không xóa lịch sử học tập. Ứng dụng không tự gửi nội dung sang nhà cung cấp khác khi gặp lỗi. Khi buổi đang dở được tiếp tục sau khi đổi nhà cung cấp, hãy đọc phần xác nhận gửi dữ liệu hiển thị trong ứng dụng.
+Trên máy chủ, đặt các giá trị này bằng biến môi trường `AI__Provider`, `Gemini__ApiKey`, `Gemini__Model` (hoặc `OpenAI__...`). `AiQuota:SystemKeyEnabled=false` tắt mọi thao tác AI; `AiQuota:RequireConfirmedEmail` (mặc định `true`) bắt tài khoản tự đăng ký xác nhận email mới dùng AI; tài khoản do seed hoặc Admin tạo không cần. Website công khai cần bật SMTP theo [hướng dẫn email](EMAIL.vi.md).
 
-Bản bàn giao 10/11/2026 không chứa cấu hình bí mật. Script cấu hình lưu vào .NET user-secrets ngoài source; biến môi trường ưu tiên cao hơn. Key cá nhân trong SQL tiếp tục được mã hóa. Không chia sẻ file local cũ, thư mục UserSecrets, key ring hoặc backup database.
+Việc đổi nhà cung cấp không xóa lịch sử học tập. Ứng dụng không tự gửi nội dung sang nhà cung cấp khác khi gặp lỗi. Sau khi đổi, mỗi tài khoản được hỏi đồng ý một lần cho nhà cung cấp mới trước khi gửi dữ liệu, kể cả khi tiếp tục buổi đang dở.
+
+Bản bàn giao không chứa cấu hình bí mật. Script cấu hình lưu vào .NET user-secrets ngoài source; biến môi trường ưu tiên cao hơn. Bảng `UserAiSettings` của bản cũ còn trong database nhưng không được dùng. Không chia sẻ file local cũ, thư mục UserSecrets, key ring hoặc backup database.
 
 ## Khi AI lỗi giữa buổi
 
 Câu trả lời đã được xác nhận lưu và các lượt chấm thành công vẫn giữ trong database. Nếu hết tín dụng hoặc chạm giới hạn chi tiêu, kiểm tra mục thanh toán/hạn mức của nhà cung cấp và xử lý trước khi thử lại; thử liên tục không khôi phục hạn mức. Nếu gọi quá nhanh, dịch vụ đang bận hoặc mạng bị gián đoạn, chờ theo thông báo rồi dùng nút thử lại ngay trong buổi đang dở.
 
-Trang **Cài đặt AI** báo có key chỉ xác nhận có cấu hình. Nút **Kiểm tra kết nối đã lưu** tạo phản hồi mẫu `{"ready":true}` qua cùng kiểu kết nối streaming của phòng phỏng vấn và chỉ báo thành công khi nhận đủ nội dung đúng cấu trúc. Yêu cầu không chứa CV/JD/câu trả lời, có thể dùng một ít hạn mức/phí API, giới hạn đầu ra 512 token, thời gian 45 giây, dữ liệu nhận 65.536 ký tự và không tự thử lại. Thành công ở bước này xác nhận có thể tạo mẫu tại thời điểm kiểm tra, không bảo đảm đủ hạn mức hoặc chất lượng cho cả buổi. Xem [hướng dẫn cài đặt AI](AI-SETTINGS.vi.md).
+Web không còn nút kiểm tra kết nối. Khi người dùng báo lỗi AI, người vận hành kiểm tra key, model, hạn mức của tài khoản nhà cung cấp và trang **Sử dụng AI theo ngày** (`/AiUsage`), rồi thử một buổi ngắn.
 
 OpenAI có thể trả HTTP 200 để bắt đầu luồng nhưng gửi lỗi trong luồng thay vì nội dung. Lỗi `credit_balance_exhausted` / `insufficient_quota` cần kiểm tra Billing/Limits trên OpenAI Platform; không xử lý như dịch vụ tạm ngừng. Xem [mã lỗi OpenAI](https://developers.openai.com/api/docs/guides/error-codes).
 

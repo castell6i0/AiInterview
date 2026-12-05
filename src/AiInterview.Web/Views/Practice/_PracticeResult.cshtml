@@ -1,0 +1,23 @@
+@model PracticeResultModel
+@{
+    var result = Model.Result;
+    var code = result.CodeReview;
+}
+<div class="row g-3 mb-3"><div class="col-md-6"><h3 class="section-label">Câu trả lời của bạn</h3><div class="answer-compare">@Model.Attempt.Answer</div></div><div class="col-md-6"><h3 class="section-label">Gợi ý trả lời tốt hơn</h3><div class="answer-compare improved">@result.BetterAnswer</div></div></div>
+<p class="small"><strong>Đã sửa gì, vì sao:</strong> @result.ChangesExplanation</p>
+<div class="row g-3"><div class="col-md-6"><h3 class="h6">Điểm mạnh</h3>@if (result.Strengths.Length == 0) { <p class="small text-muted">Chưa có điểm mạnh được ghi nhận.</p> } else { <ul class="small">@foreach (var item in result.Strengths) { <li>@item</li> }</ul> }</div><div class="col-md-6"><h3 class="h6">Cần cải thiện</h3>@if (result.Improvements.Length == 0) { <p class="small text-muted">Chưa có góp ý thêm.</p> } else { <ul class="small">@foreach (var item in result.Improvements) { <li>@item</li> }</ul> }</div></div>
+<details class="practice-more" open>
+    <summary class="fw-semibold">Điểm từng tiêu chí và dẫn chứng</summary>
+    <div class="table-responsive" tabindex="0" role="group" aria-label="Điểm từng tiêu chí và dẫn chứng, lần @Model.Attempt.AttemptNumber"><table class="table"><thead><tr><th>Tiêu chí</th><th class="num">Điểm</th><th>Nhận xét và dẫn chứng</th></tr></thead><tbody>
+    @foreach (var criterion in Model.Question.RubricVersion.Criteria.OrderBy(c => c.Id))
+    {
+        var score = result.Scores.FirstOrDefault(s => s.Code == criterion.Code);
+        if (score is null) { continue; }
+        <tr><td>@criterion.Name</td><td class="num">@score.Score.ToString("0.#")</td><td>@score.Feedback @if (!string.IsNullOrEmpty(score.Evidence)) { <blockquote class="quote mt-2 mb-0">“@score.Evidence”</blockquote> }</td></tr>
+    }
+    </tbody></table></div>
+</details>
+@if (Model.Question.IsCoding)
+{
+    <div class="alert alert-info mt-3 mb-0"><h3 class="h6">AI review code · không thực thi</h3><p class="small"><strong>Đúng/sai:</strong> @code.Correctness</p><p class="small"><strong>Độ phức tạp:</strong> @code.Complexity</p><p class="small"><strong>Cách viết:</strong> @code.Style</p><strong class="small">Trường hợp biên</strong><ul class="small mb-0">@foreach (var edge in code.EdgeCases) { <li>@edge</li> }</ul></div>
+}

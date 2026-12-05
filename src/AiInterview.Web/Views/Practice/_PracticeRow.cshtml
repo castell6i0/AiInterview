@@ -1,0 +1,21 @@
+@model PracticeRow
+@{
+    var tags = Model.SkillTags.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+    var score = Ui.Score(Model.LastScore ?? Model.FirstScore);
+}
+<li>
+    <div>
+        <strong class="clamp-2" id="q-@Model.Id">@Model.Question</strong>
+        <span class="session-meta">@(Model.ClassName is null ? $"{Model.Position} · {Ui.Date(Model.SessionDate)}" : $"Lớp {Model.ClassName}")@(Model.FollowUpDepth > 0 ? $" · Hỏi thêm {Model.FollowUpDepth}" : "")</span>
+        @foreach (var tag in tags.Take(4)) { <span class="tag">@tag</span> }
+        @if (tags.Length > 4) { <span class="tag">+@(tags.Length - 4) chủ đề</span> }
+        @if (Model.HasDraft) { <span class="pill pill-info">Chờ chấm lại</span> }
+        else if (Model.HasVariant) { <span class="pill pill-info">Chờ câu tương tự</span> }
+    </div>
+    <div>
+        <partial name="_Mastery" model="(Model.FirstScore, Model.LastScore)" />
+        <span class="session-meta">@if (Model.FirstScore is decimal first) { <text>Lần đầu <span class="score-value score-@Ui.Score(first).Band">@first.ToString("0.00")</span></text> }@if (Model.LastScore is decimal last) { <text> · Gần nhất <span class="score-value score-@score.Band">@last.ToString("0.00")</span></text> } @(Model.FirstScore is null ? "" : score.Label)</span>
+        <span class="session-meta">@Model.AttemptCount lần luyện</span>
+    </div>
+    <a asp-action="Question" asp-route-id="@Model.Id" class="btn btn-sm btn-secondary" aria-describedby="q-@Model.Id">@(Model.HasDraft ? "Chấm lại bài này" : Model.HasVariant ? "Trả lời câu tương tự" : Model.Status == WeakQuestionStatus.Mastered ? "Luyện lại" : "Luyện câu này")</a>
+</li>

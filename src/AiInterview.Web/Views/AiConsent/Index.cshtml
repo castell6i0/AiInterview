@@ -1,0 +1,5 @@
+@model AiConsentPageModel
+@{ ViewData["Title"] = "Đồng ý gửi dữ liệu cho AI"; }
+<div class="page-heading"><div><h1>Đồng ý gửi dữ liệu cho AI</h1><p>Đọc một lần trước khi dùng AI.</p></div></div>
+@if (Model.ProviderChanged) { <div class="alert alert-warning form-narrow" role="alert">Hệ thống vừa đổi sang @Model.Provider. Đọc lại nội dung rồi đồng ý.</div> }
+<partial name="_AiConsentCard" model="Model" />

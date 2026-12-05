@@ -7,6 +7,9 @@
     var pending = s.Turns.SingleOrDefault(t => t.Status == TurnStatus.Pending);
     var ready = s.Status == SessionStatus.ReadyForEvaluation;
     var completed = s.Turns.Count(t => t.FollowUpDepth == 0 && t.Status != TurnStatus.Pending);
+    var aiBlocked = Model.Ai.Access is AiAccess.Unavailable or AiAccess.EmailUnconfirmed;
+    var hasAnswers = s.Turns.Any(t => t.Status == TurnStatus.Answered);
+    var evaluateBlocked = aiBlocked && hasAnswers;
     var voice = s.Mode == InterviewMode.Voice;
     ViewData["Heading"] = $"Phòng phỏng vấn · {s.Position.Name}";
 }
@@ -19,12 +22,8 @@
         <div class="room-bar-time"><span class="room-meta">Thời gian</span><span id="sessionTimer" class="room-timer">00:00</span><button type="button" id="endButton" class="btn btn-sm btn-danger" disabled="@ready">Kết thúc sớm</button></div>
     </div>
     @Html.AntiForgeryToken()
-    @if (TempData["ProviderError"] is string providerError) { <div class="alert alert-warning" role="alert">@providerError</div> }
-    @if (s.AiProvider != ActiveAi.Provider) {
-        <div class="alert alert-warning"><strong>Đổi nhà cung cấp AI: @s.AiProvider → @ActiveAi.Provider</strong><p class="mt-2">Câu trả lời đã lưu vẫn được giữ. Để tiếp tục với @ActiveAi.Provider, cần gửi CV/JD và nội dung buổi này tới nhà cung cấp mới.</p><form asp-action="ConsentProvider" asp-route-id="@s.Id" method="post"><input type="hidden" name="provider" value="@ActiveAi.Provider" /><label class="form-check"><input class="form-check-input" type="checkbox" name="consent" value="true" required /><span class="form-check-label">Tôi đồng ý gửi dữ liệu của buổi này tới @ActiveAi.Provider.</span></label><button class="btn btn-primary btn-sm mt-2" type="submit">Tiếp tục với @ActiveAi.Provider</button></form></div>
-    }
-    @if (!Model.AiConfigured) { <div class="alert alert-warning"><p><strong>Cần kết nối @ActiveAi.Provider để tiếp tục.</strong></p><div class="support-actions"><a asp-controller="AiSettings" asp-action="Index" asp-route-returnUrl="@Url.Action("Room", "Interviews", new { id = s.Id })" class="btn btn-secondary btn-sm">Mở Cài đặt AI để nhập key →</a></div></div> }
-    <div id="roomError" class="alert alert-danger support-action-row" role="alert" hidden><span id="roomErrorMessage"></span> <a id="roomAiSettings" asp-controller="AiSettings" asp-action="Index" asp-route-returnUrl="@Url.Action("Room", "Interviews", new { id = s.Id })" hidden class="btn btn-secondary btn-sm">Sửa kết nối AI rồi quay lại buổi này →</a></div>
+    <partial name="_AiNotice" model="Model.Ai" />
+    <div id="roomError" class="alert alert-danger support-action-row" role="alert" hidden><span id="roomErrorMessage"></span> <a id="roomAiAction" href="/AiConsent" hidden class="btn btn-secondary btn-sm">Đọc và đồng ý</a></div>
     <div id="voiceNotice" class="alert alert-info" role="status" hidden></div>
 
     @* Khung chính: câu hỏi ở trên, câu trả lời ở dưới — chiếm phần lớn màn hình. *@
@@ -35,6 +34,7 @@
                 <div class="room-question-tools"><span id="questionCounter" class="question-label">@(pending is null ? "" : $"Câu {pending.MainQuestionNumber}/{s.PlannedQuestionCount}")</span><button class="btn btn-sm btn-ai" id="readButton" type="button" aria-label="Đọc lại câu hỏi" disabled="@(pending is null)">Đọc câu hỏi</button></div>
             </div>
             @if (voice) { <div class="voice-stage" aria-hidden="true"><span class="ai-avatar ai-avatar-lg">AI</span><div class="wave">@for (var i = 0; i < 24; i++) { <i style="--i:@i"></i> }</div><span class="voice-stage-label"></span></div> }
+            <div id="cvSource" class="quote cv-source small" tabindex="0" role="group" aria-label="Mục CV liên quan" hidden="@(pending?.CvEvidence is null)"><strong>Hỏi từ CV:</strong> <span id="cvSourceText">@pending?.CvEvidence</span></div>
             <div class="question-text" id="questionText" aria-live="polite">@(pending?.Question ?? (ready ? "Bạn đã hoàn tất phần trả lời. Hãy xem báo cáo để biết điều cần luyện tiếp." : "Buổi luyện đã sẵn sàng. Câu hỏi sẽ xuất hiện ở đây."))</div>
             <details class="room-voice-settings"><summary>Giọng đọc &amp; tốc độ</summary>
                 <div class="room-voice-grid">
@@ -57,11 +57,11 @@
             <div class="room-answer-actions"><div class="d-flex gap-2 align-items-center"><span id="wordCount" class="small text-muted">0 từ</span></div><div class="d-flex gap-2"><button id="skipButton" class="btn btn-warning" type="button">Bỏ qua câu này</button><button id="answerButton" class="btn btn-primary" type="button">Gửi câu trả lời <span class="btn-arrow" aria-hidden="true">→</span></button></div></div>
         </div>
 
-        <div class="room-cta"><button type="button" id="nextButton" class="btn btn-primary" hidden="@(pending is not null || ready)">@(s.Turns.Count == 0 ? "Bắt đầu phỏng vấn →" : "Nhận câu tiếp theo →")</button><button type="button" id="evaluateButton" class="btn btn-primary" hidden="@(!ready)">Tạo và xem báo cáo →</button></div>
+        <div class="room-cta"><button type="button" id="nextButton" class="btn btn-primary" disabled="@aiBlocked" aria-describedby="@(aiBlocked ? "aiNotice" : null)" hidden="@(pending is not null || ready)">@(s.Turns.Count == 0 ? "Bắt đầu phỏng vấn →" : "Nhận câu tiếp theo →")</button><button type="button" id="evaluateButton" class="btn btn-primary" disabled="@evaluateBlocked" aria-describedby="@(evaluateBlocked ? "aiNotice" : null)" hidden="@(!ready)">Tạo và xem báo cáo →</button></div>
     </section>
     <p class="room-foot help-text">Câu trả lời được lưu trước khi AI xử lý. Nếu kết nối lỗi, bạn có thể thử lại ngay trong buổi này.</p>
 </div>
 @section Scripts {
-    <script id="roomConfig" type="application/json">@Html.Raw(JsonSerializer.Serialize(new { sessionId = s.Id, planned = s.PlannedQuestionCount, language = s.Language == InterviewLanguage.English ? "en-US" : "vi-VN", voice, ready, completedMainCount = completed, startedAt = s.StartedAt, endedAt = s.EndedAt, pending = pending is null ? null : new { id = pending.Id, question = pending.Question, sequenceNumber = pending.SequenceNumber, mainQuestionNumber = pending.MainQuestionNumber, followUpDepth = pending.FollowUpDepth, isCoding = pending.IsCoding, codeLanguage = pending.CodeLanguage, answer = pending.DraftAnswer ?? "" } }, new JsonSerializerOptions(JsonSerializerDefaults.Web)))</script>
+    <script id="roomConfig" type="application/json">@Html.Raw(JsonSerializer.Serialize(new { sessionId = s.Id, planned = s.PlannedQuestionCount, language = s.Language == InterviewLanguage.English ? "en-US" : "vi-VN", voice, ready, aiBlocked, hasAnswers, completedMainCount = completed, startedAt = s.StartedAt, endedAt = s.EndedAt, pending = pending is null ? null : new { id = pending.Id, question = pending.Question, sequenceNumber = pending.SequenceNumber, mainQuestionNumber = pending.MainQuestionNumber, followUpDepth = pending.FollowUpDepth, isCoding = pending.IsCoding, codeLanguage = pending.CodeLanguage, cvEvidence = pending.CvEvidence, answer = pending.DraftAnswer ?? "" } }, new JsonSerializerOptions(JsonSerializerDefaults.Web)))</script>
     <script src="~/js/speech.js" asp-append-version="true"></script><script src="~/js/interview-room.js" asp-append-version="true"></script>
 }

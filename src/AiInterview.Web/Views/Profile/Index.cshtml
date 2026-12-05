@@ -22,7 +22,7 @@
         <form asp-action="Upload" method="post" enctype="multipart/form-data" data-preserve-on-limit data-rate-group="upload-cv">
             <label for="cvFile" class="form-label">Thêm phiên bản CV (PDF hoặc DOCX)</label>
             <div class="upload-row"><input id="cvFile" name="cvFile" type="file" class="form-control" accept=".pdf,.docx" required aria-describedby="uploadHelp" /><button class="btn btn-secondary" type="submit">Tải lên & trích xuất chữ</button></div>
-            <p id="uploadHelp" class="form-text">Tối đa 5 MB, PDF phải có chữ chọn được (chưa hỗ trợ bản scan). Chỉ gửi tới @ActiveAi.Provider khi bạn đồng ý phân tích hoặc chọn CV cho buổi luyện. Bản cũ được giữ nguyên để báo cáo cũ đúng bối cảnh.</p>
+            <p id="uploadHelp" class="form-text">Tối đa 5 MB, PDF phải có chữ chọn được (chưa hỗ trợ bản scan). Chỉ gửi tới @ActiveAi.Provider khi bạn phân tích CV, so sánh với JD hoặc phỏng vấn theo CV. Bản cũ được giữ nguyên để báo cáo cũ đúng bối cảnh.</p>
         </form>
         @if (Model.Cvs.Count == 0) { <p class="text-muted mb-0">Chưa có CV.</p> }
         else {

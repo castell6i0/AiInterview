@@ -1,0 +1,13 @@
+@model AiAccessState
+@switch (Model.Access)
+{
+    case AiAccess.Unavailable:
+        <div id="aiNotice" class="alert alert-warning support-action-row" role="status"><span><strong>AI chưa sẵn sàng.</strong> Hiện chưa tạo được câu hỏi và chưa chấm được điểm. Hãy liên hệ quản trị viên. Dữ liệu của bạn vẫn được giữ.</span></div>
+        break;
+    case AiAccess.EmailUnconfirmed:
+        <div id="aiNotice" class="alert alert-warning support-action-row" role="status"><span><strong>Email chưa xác nhận.</strong> Xác nhận @Model.Email để dùng AI. Nội dung đang làm vẫn được giữ.</span> <a class="btn btn-secondary btn-sm" href="/Account/CheckEmail">Xác nhận email</a></div>
+        break;
+    case AiAccess.ConsentRequired:
+        <div id="aiNotice" class="alert alert-info support-action-row" role="status"><span><strong>Cần bạn đồng ý gửi dữ liệu cho @Model.Provider.</strong> Chỉ hỏi một lần.</span> <a class="btn btn-secondary btn-sm" asp-controller="AiConsent" asp-action="Index" asp-route-returnUrl="@($"{Context.Request.Path}{Context.Request.QueryString}")">Đọc và đồng ý</a></div>
+        break;
+}

@@ -12,6 +12,5 @@ public sealed class HomeController : Controller
     }
     public IActionResult Privacy() => View();
     [AllowAnonymous, HttpGet] public IActionResult Help() => View();
-    [Authorize] public IActionResult Setup() => RedirectToAction("Index", "AiSettings");
     [AllowAnonymous, IgnoreAntiforgeryToken] public IActionResult Error() { Response.StatusCode = 500; return View(); }
 }

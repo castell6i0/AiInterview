@@ -14,7 +14,6 @@ using AiInterview.Web.ViewModels;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.ViewFeatures;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -38,7 +37,7 @@ public sealed class SqlFactAttribute : FactAttribute
 /// Real SQL Server, Identity and application services. The scripted AI below exists only in
 /// this test file: it verifies persistence/recovery, and does not verify live Gemini responses.
 /// </summary>
-public sealed class SqlIntegrationTests
+public sealed partial class SqlIntegrationTests
 {
     private static readonly CancellationToken Ct = CancellationToken.None;
 
@@ -54,92 +53,40 @@ public sealed class SqlIntegrationTests
         await using var scope = sql.Services.CreateAsyncScope();
         var profiles = new ProfileService(db, scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>(), new CvTextExtractor(), ai);
         var input = await Input(db);
-        input.CvProfileId = cv.Id;
         input.JobDescriptionId = jd.Id;
-        foreach (var provider in new[] { "Gemini", "", "unknown" })
+        var cvInput = new CvInterviewModel { CvProfileId = cv.Id, PositionId = input.PositionId };
+        var gap = new CompareGapModel { CvId = cv.Id, JdId = jd.Id };
+        foreach (var provider in new[] { "Gemini", null })
         {
-            input.ConsentedProvider = provider;
-            await Assert.ThrowsAsync<InvalidOperationException>(() => interviews.CreateAsync(owner.Id, input, Ct));
-            await Assert.ThrowsAsync<InvalidOperationException>(() => profiles.AnalyzeCvAsync(owner.Id, cv.Id, true, provider, Ct));
-            await Assert.ThrowsAsync<InvalidOperationException>(() => profiles.CompareGapAsync(owner.Id,
-                new CompareGapModel { CvId = cv.Id, JdId = jd.Id, Consent = true, ConsentedProvider = provider }, Ct));
+            await db.Users.Where(x => x.Id == owner.Id).ExecuteUpdateAsync(s => s.SetProperty(x => x.AiConsentProvider, provider));
+            Assert.Equal("consent_required", (await Assert.ThrowsAsync<AiServiceException>(() => interviews.CreateAsync(owner.Id, input, Ct))).Code);
+            Assert.Equal("consent_required", (await Assert.ThrowsAsync<AiServiceException>(() => interviews.CreateCvAsync(owner.Id, cvInput, Ct))).Code);
+            Assert.Equal("consent_required", (await Assert.ThrowsAsync<AiServiceException>(() => profiles.AnalyzeCvAsync(owner.Id, cv.Id, Ct))).Code);
+            Assert.Equal("consent_required", (await Assert.ThrowsAsync<AiServiceException>(() => profiles.CompareGapAsync(owner.Id, gap, Ct))).Code);
         }
         Assert.Empty(ai.Requests);
         Assert.False(await db.Sessions.AnyAsync());
         Assert.Null(cv.AnalysisJson);
         Assert.Null(jd.SkillGapJson);
 
-        // Re-rendering the stale form keeps the user's choices but clears the checked consent.
-        input.ConsentedProvider = "Gemini";
-        var controller = new InterviewsController(interviews, db, ai) { ControllerContext = ControllerFor(owner.Id) };
-        controller.ModelState.SetModelValue(nameof(input.ConsentToAi), "true", "true");
-        controller.ModelState.SetModelValue(nameof(input.ConsentedProvider), "Gemini", "Gemini");
+        var controller = new InterviewsController(interviews, db, ai, new AiConsentService(db, ai)) { ControllerContext = ControllerFor(owner.Id) };
         var failed = Assert.IsType<ViewResult>(await controller.Create(input, Ct));
         Assert.Same(input, failed.Model);
-        Assert.False(input.ConsentToAi);
-        Assert.False(controller.ModelState.ContainsKey(nameof(input.ConsentToAi)));
-        Assert.False(controller.ModelState.ContainsKey(nameof(input.ConsentedProvider)));
-        Assert.Equal(cv.Id, input.CvProfileId);
+        Assert.Equal(AiAccess.ConsentRequired, input.Ai.Access);
+        Assert.Equal(jd.Id, input.JobDescriptionId);
         Assert.Empty(ai.Requests);
 
-        input.ConsentedProvider = "OpenAI";
-        input.ConsentToAi = true;
+        Assert.True(await new AiConsentService(db, ai).GrantAsync(owner.Id, "OpenAI", Ct));
         var id = await interviews.CreateAsync(owner.Id, input, Ct);
         ai.Enqueue(new CvAnalysis { Summary = "Has C# project experience.", Skills = ["C#"], Projects = [], Experience = [] });
         ai.Enqueue(new SkillGapAnalysis { MatchedSkills = ["C#"], MissingEvidence = ["Testing"], Recommendations = ["Practice testing scenarios."] });
-        await profiles.AnalyzeCvAsync(owner.Id, cv.Id, true, "OpenAI", Ct);
-        await profiles.CompareGapAsync(owner.Id, new CompareGapModel
-        { CvId = cv.Id, JdId = jd.Id, Consent = true, ConsentedProvider = "OpenAI" }, Ct);
+        await profiles.AnalyzeCvAsync(owner.Id, cv.Id, Ct);
+        await profiles.CompareGapAsync(owner.Id, gap, Ct);
         Assert.Equal(new[] { "cv-analysis", "skill-gap" }, ai.Requests.Select(r => r.Operation));
         await using var verify = sql.Context();
         Assert.Equal("OpenAI", (await verify.Sessions.SingleAsync(s => s.Id == id)).AiProvider);
         Assert.NotNull((await verify.CvProfiles.SingleAsync()).AnalysisJson);
         Assert.NotNull((await verify.JobDescriptions.SingleAsync()).SkillGapJson);
-    }
-
-    [SqlFact]
-    public async Task DashboardPracticeCarriesDisplayedProviderAndBlocksStaleConsent()
-    {
-        await using var sql = await SqlDatabase.CreateAsync();
-        var owner = await sql.CreateStudentAsync();
-        await using var db = sql.Context();
-        var ai = new ScriptedAi();
-        var interviews = Service(db, ai);
-        var original = await Input(db);
-        var id = await interviews.CreateAsync(owner.Id, original, Ct);
-        var session = await db.Sessions.SingleAsync(s => s.Id == id);
-        session.Status = SessionStatus.Completed;
-        db.Evaluations.Add(new Evaluation { SessionId = id, CompletionRate = 100, IsProvisional = false, OverallScore = 4 });
-        // Explicit Add marks the preassigned GUID turn as new rather than an existing related row.
-        db.Turns.Add(new InterviewTurn
-        {
-            SessionId = id, SequenceNumber = 1, MainQuestionNumber = 1, Question = "Explain testing.", Answer = "I check boundary values.",
-            Status = TurnStatus.Answered, SkillTags = "Testing", Evaluation = new TurnEvaluation { OverallScore = 4 }
-        });
-        await db.SaveChangesAsync();
-        var context = ControllerFor(owner.Id);
-        var controller = new DashboardController(new DashboardService(db), interviews)
-        { ControllerContext = context, TempData = new TempDataDictionary(context.HttpContext, new ConsentTempDataProvider()) };
-        var input = new PracticeWeakModel
-        { PositionId = original.PositionId, Language = original.Language, Level = original.Level, Consent = true, ConsentedProvider = "OpenAI" };
-        var rejected = Assert.IsType<RedirectToActionResult>(await controller.PracticeWeak(input, Ct));
-        Assert.Equal(nameof(DashboardController.Index), rejected.ActionName);
-        Assert.NotNull(controller.TempData["DashboardError"]);
-        Assert.Equal(1, await db.Sessions.CountAsync());
-        input.ConsentedProvider = "Gemini";
-        var accepted = Assert.IsType<RedirectToActionResult>(await controller.PracticeWeak(input, Ct));
-        Assert.Equal(nameof(InterviewsController.Room), accepted.ActionName);
-        Assert.Equal("Interviews", accepted.ControllerName);
-        var created = await db.Sessions.SingleAsync(s => s.Id != id);
-        Assert.Equal("Gemini", created.AiProvider);
-        Assert.Equal("Testing", created.FocusSkills);
-        Assert.Empty(ai.Requests);
-    }
-
-    private sealed class ConsentTempDataProvider : ITempDataProvider
-    {
-        public IDictionary<string, object> LoadTempData(HttpContext context) => new Dictionary<string, object>();
-        public void SaveTempData(HttpContext context, IDictionary<string, object> values) { }
     }
 
     [SqlFact]
@@ -198,16 +145,18 @@ public sealed class SqlIntegrationTests
         var ai = new ScriptedAi();
         var interviews = Service(db, ai);
         var input = await Input(db);
-        input.CvProfileId = cv.Id;
         input.JobDescriptionId = jd.Id;
         var id = await interviews.CreateAsync(owner.Id, input, Ct);
         await Assert.ThrowsAsync<InvalidOperationException>(() => interviews.CreateAsync(other.Id, input, Ct));
-        input.CvProfileId = null;
-        await Assert.ThrowsAsync<InvalidOperationException>(() => interviews.CreateAsync(other.Id, input, Ct));
+        Assert.Equal(InterviewService.CvInvalid, (await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            interviews.CreateCvAsync(other.Id, new CvInterviewModel { CvProfileId = cv.Id, PositionId = input.PositionId }, Ct))).Message);
         var options = new CreateInterviewModel();
         await interviews.PopulateAsync(options, other.Id, Ct);
-        Assert.Empty(options.Cvs);
         Assert.Empty(options.Jds);
+        var cvOptions = new CvInterviewModel { CvProfileId = cv.Id };
+        await interviews.PopulateCvAsync(cvOptions, other.Id, Ct);
+        Assert.Empty(cvOptions.Cvs);
+        Assert.Equal(0, cvOptions.CvProfileId);
         await Assert.ThrowsAsync<KeyNotFoundException>(() => interviews.GetOwnedAsync(other.Id, id));
         await Assert.ThrowsAsync<KeyNotFoundException>(() => interviews.GenerateNextAsync(other.Id, id, null, Ct));
         await Assert.ThrowsAsync<KeyNotFoundException>(() => interviews.EndAsync(other.Id, id, Ct));
@@ -219,9 +168,9 @@ public sealed class SqlIntegrationTests
         await Assert.ThrowsAsync<KeyNotFoundException>(() => profile.JdAsync(other.Id, jd.Id, Ct));
         await Assert.ThrowsAsync<KeyNotFoundException>(() => profile.DeleteCvAsync(other.Id, cv.Id, Ct));
         await Assert.ThrowsAsync<KeyNotFoundException>(() => profile.DeleteJdAsync(other.Id, jd.Id, Ct));
-        await Assert.ThrowsAsync<KeyNotFoundException>(() => profile.AnalyzeCvAsync(other.Id, cv.Id, true, "Gemini", Ct));
+        await Assert.ThrowsAsync<KeyNotFoundException>(() => profile.AnalyzeCvAsync(other.Id, cv.Id, Ct));
         await Assert.ThrowsAsync<KeyNotFoundException>(() => profile.CompareGapAsync(other.Id,
-            new CompareGapModel { JdId = jd.Id, CvId = cv.Id, Consent = true, ConsentedProvider = "Gemini" }, Ct));
+            new CompareGapModel { JdId = jd.Id, CvId = cv.Id }, Ct));
         Assert.Empty(ai.Requests);
 
         ai.Enqueue(Question("Explain dependency injection."));
@@ -229,7 +178,7 @@ public sealed class SqlIntegrationTests
         await interviews.DraftAsync(other.Id, id, new DraftAnswerModel { TurnId = turn.Id, Answer = "Intruder draft" }, Ct);
         await Assert.ThrowsAsync<KeyNotFoundException>(() => interviews.AnswerAsync(other.Id, id,
             new SubmitAnswerModel { TurnId = turn.Id, Answer = "Intruder answer" }, Ct));
-        var controller = new InterviewsController(interviews, db, ai)
+        var controller = new InterviewsController(interviews, db, ai, new AiConsentService(db, ai))
         {
             ControllerContext = ControllerFor(other.Id)
         };
@@ -249,7 +198,7 @@ public sealed class SqlIntegrationTests
     }
 
     [SqlFact]
-    public async Task CreateRequiresConsentAndPersistsImmutableCvAndJdSnapshots()
+    public async Task CreateRequiresConsentAndPersistsImmutableJdAndGapSnapshotsWithoutCv()
     {
         await using var sql = await SqlDatabase.CreateAsync();
         var owner = await sql.CreateStudentAsync();
@@ -258,12 +207,11 @@ public sealed class SqlIntegrationTests
         var ai = new ScriptedAi();
         var interviews = Service(db, ai);
         var input = await Input(db);
-        input.CvProfileId = cv.Id;
         input.JobDescriptionId = jd.Id;
-        input.ConsentToAi = false;
-        await Assert.ThrowsAsync<InvalidOperationException>(() => interviews.CreateAsync(owner.Id, input, Ct));
+        await db.Users.Where(x => x.Id == owner.Id).ExecuteUpdateAsync(s => s.SetProperty(x => x.AiConsentProvider, (string?)null));
+        await Assert.ThrowsAsync<AiServiceException>(() => interviews.CreateAsync(owner.Id, input, Ct));
         Assert.False(await db.Sessions.AnyAsync());
-        input.ConsentToAi = true;
+        await new AiConsentService(db, ai).GrantAsync(owner.Id, "Gemini", Ct);
         input.FocusSkills = "  SQL and testing  ";
         input.Persona = InterviewPersona.Challenger;
         input.Mode = InterviewMode.Voice;
@@ -284,10 +232,12 @@ public sealed class SqlIntegrationTests
 
         await using var verify = sql.Context();
         var saved = await verify.Sessions.SingleAsync(x => x.Id == id);
-        Assert.Equal(originalCv, saved.CvSnapshot);
+        Assert.Null(typeof(CreateInterviewModel).GetProperty("CvProfileId"));
+        Assert.Equal("", saved.CvSnapshot);
         Assert.Equal(originalJd, saved.JdSnapshot);
         Assert.Equal(originalGap, saved.SkillGapSnapshotJson);
-        Assert.Equal(cv.Id, saved.CvProfileId);
+        Assert.Null(saved.CvProfileId);
+        Assert.False(saved.UsesCvItems);
         Assert.Equal(jd.Id, saved.JobDescriptionId);
         Assert.Equal("SQL and testing", saved.FocusSkills);
         Assert.Equal(InterviewPersona.Challenger, saved.Persona);
@@ -300,9 +250,13 @@ public sealed class SqlIntegrationTests
         Assert.Empty(ai.Requests);
         ai.Enqueue(Question("Explain SQL transaction isolation."));
         await interviews.GenerateNextAsync(owner.Id, id, null, Ct);
+        Assert.Contains("Focus practice", ai.Requests.Single().SystemInstruction);
+        Assert.Contains("scenario context", ai.Requests.Single().SystemInstruction);
         var sentGap = JsonSerializer.SerializeToElement(ai.Requests.Single().Data).GetProperty("skillGap");
         Assert.Contains("SQL transaction isolation", sentGap.ToString());
-        input.CvProfileId = null;
+        var sent = JsonSerializer.Serialize(ai.Requests.Single().Data);
+        Assert.DoesNotContain(originalCv, sent);
+        Assert.DoesNotContain(cv.ExtractedText, sent);
         var unmatchedId = await interviews.CreateAsync(owner.Id, input, Ct);
         Assert.Null((await interviews.GetOwnedAsync(owner.Id, unmatchedId)).SkillGapSnapshotJson);
     }
@@ -554,7 +508,7 @@ public sealed class SqlIntegrationTests
     private static async Task<CreateInterviewModel> Input(AppDbContext db) => new()
     {
         PositionId = await db.Positions.Where(x => x.IsActive).OrderBy(x => x.Id).Select(x => x.Id).FirstAsync(),
-        ConsentToAi = true, ConsentedProvider = "Gemini", QuestionCount = 5, Kind = InterviewKind.Technical
+        QuestionCount = 5, Kind = InterviewKind.Technical
     };
 
     private static async Task<(CvProfile Cv, JobDescription Jd)> AddDocuments(AppDbContext db, string owner)
@@ -694,12 +648,12 @@ public sealed class SqlIntegrationTests
             }
         }
 
-        public async Task<ApplicationUser> CreateStudentAsync(string? email = null)
+        public async Task<ApplicationUser> CreateStudentAsync(string? email = null, string? consent = "Gemini")
         {
             await using var scope = Services.CreateAsyncScope();
             var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
             email ??= $"student-{Guid.NewGuid():N}@example.test";
-            var user = new ApplicationUser { UserName = email, Email = email, EmailConfirmed = true, FullName = "Integration student" };
+            var user = new ApplicationUser { UserName = email, Email = email, EmailConfirmed = true, FullName = "Integration student", AiConsentProvider = consent };
             var created = await users.CreateAsync(user, Password);
             Assert.True(created.Succeeded, string.Join(", ", created.Errors.Select(x => x.Code)));
             var assigned = await users.AddToRoleAsync(user, Roles.Student);

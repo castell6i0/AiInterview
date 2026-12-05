@@ -1,0 +1,11 @@
+@model (decimal? First, decimal? Last)
+@{ string Ratio(decimal value) => (value / 10).ToString("0.####", System.Globalization.CultureInfo.InvariantCulture); }
+@if (Model.First is not decimal first) { <span class="text-muted">Chưa có điểm</span> return; }
+@if (Model.Last is decimal last)
+{
+    <span class="mastery score-@Ui.Score(last).Band" style="--a:@Ratio(first);--b:@Ratio(last)" role="img" aria-label="Lần đầu @first.ToString("0.00"), gần nhất @last.ToString("0.00"), mốc vững @WeakPracticeService.MasteredFrom.ToString("0.00")"><i></i><b class="is-first"></b><b class="is-last"></b></span>
+}
+else
+{
+    <span class="mastery score-@Ui.Score(first).Band" style="--a:@Ratio(first)" role="img" aria-label="Lần đầu @first.ToString("0.00"), mốc vững @WeakPracticeService.MasteredFrom.ToString("0.00")"><b class="is-first"></b></span>
+}

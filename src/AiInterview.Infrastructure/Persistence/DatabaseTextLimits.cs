@@ -35,6 +35,13 @@ public static class DatabaseTextLimits
         new(typeof(Evaluation), "Evaluations", "SummaryJson", 1_100_000),
         new(typeof(DeliveryMetric), "DeliveryMetrics", "FillerDetailsJson", 20_000),
         new(typeof(QuestionBank), "Questions", "Content", 4_000),
+        new(typeof(QuestionBank), "Questions", "SuggestedAnswer", 5_000),
+        new(typeof(WeakQuestion), "WeakQuestions", "Question", 5_000),
+        new(typeof(WeakQuestion), "WeakQuestions", "DraftAnswer", 20_000),
+        new(typeof(WeakQuestion), "WeakQuestions", "VariantQuestion", 5_000),
+        new(typeof(PracticeAttempt), "PracticeAttempts", "VariantQuestion", 5_000),
+        new(typeof(PracticeAttempt), "PracticeAttempts", "Answer", 20_000),
+        new(typeof(PracticeAttempt), "PracticeAttempts", "ResultJson", 1_000_000),
         new(typeof(Assignment), "Assignments", "Instructions", 4_000),
         new(typeof(LecturerComment), "LecturerComments", "Content", 3_000)
     ];

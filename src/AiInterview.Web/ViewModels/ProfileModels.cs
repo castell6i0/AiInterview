@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using AiInterview.Application.DTOs;
 using AiInterview.Domain.Entities;
+using AiInterview.Web.Services;
 
 namespace AiInterview.Web.ViewModels;
 
@@ -18,20 +19,12 @@ public sealed class ProfileIndexModel
     public List<CvProfile> Cvs { get; set; } = [];
     public List<JobDescription> Jds { get; set; } = [];
 }
-public sealed class AiConsentModel
-{
-    [Required(ErrorMessage = "Hãy tải lại trang và xác nhận nhà cung cấp AI trước khi tiếp tục.")]
-    [RegularExpression("^(Gemini|OpenAI)$", ErrorMessage = "Hãy tải lại trang và xác nhận nhà cung cấp AI trước khi tiếp tục.")]
-    public string ConsentedProvider { get; set; } = "";
-    [Range(typeof(bool), "true", "true", ErrorMessage = "Hãy đồng ý gửi nội dung đã chọn tới nhà cung cấp AI đã chọn để phân tích.")]
-    public bool Consent { get; set; }
-}
 public sealed class CvDetailModel
 {
     public CvProfile Cv { get; set; } = null!;
     public CvAnalysis? Analysis { get; set; }
     public bool CanDelete { get; set; }
-    public bool AiConfigured { get; set; }
+    public AiAccessState Ai { get; set; } = null!;
 }
 public sealed class CreateJdModel
 {
@@ -45,12 +38,8 @@ public sealed class CreateJdModel
 }
 public sealed class CompareGapModel
 {
-    [Required(ErrorMessage = "Hãy tải lại trang và xác nhận nhà cung cấp AI trước khi tiếp tục.")]
-    [RegularExpression("^(Gemini|OpenAI)$", ErrorMessage = "Hãy tải lại trang và xác nhận nhà cung cấp AI trước khi tiếp tục.")]
-    public string ConsentedProvider { get; set; } = "";
     public int JdId { get; set; }
     [Range(1, int.MaxValue, ErrorMessage = "Chọn một CV để so sánh.")] public int CvId { get; set; }
-    [Range(typeof(bool), "true", "true", ErrorMessage = "Hãy đồng ý gửi CV và JD đã chọn tới nhà cung cấp AI đã chọn.")] public bool Consent { get; set; }
 }
 public sealed class JdDetailModel
 {
@@ -58,5 +47,5 @@ public sealed class JdDetailModel
     public SkillGapAnalysis? Gap { get; set; }
     public List<CvProfile> Cvs { get; set; } = [];
     public bool CanDelete { get; set; }
-    public bool AiConfigured { get; set; }
+    public AiAccessState Ai { get; set; } = null!;
 }

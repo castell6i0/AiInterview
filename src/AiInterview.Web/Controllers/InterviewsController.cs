@@ -15,18 +15,23 @@ using Microsoft.EntityFrameworkCore;
 namespace AiInterview.Web.Controllers;
 
 [Authorize]
-public sealed class InterviewsController(InterviewService interviews, AppDbContext db, IAiService ai) : Controller
+public sealed class InterviewsController(InterviewService interviews, AppDbContext db, IAiService ai, AiConsentService consent) : Controller
 {
     private string UserId => User.FindFirstValue(ClaimTypes.NameIdentifier)!;
 
     [Authorize(Roles = Roles.Student)]
     public async Task<IActionResult> Create(int? assignmentId, string? focusSkills, int? cvProfileId, int? jobDescriptionId, InterviewKind? kind, CancellationToken ct)
     {
-        var model = new CreateInterviewModel { AssignmentId = assignmentId, FocusSkills = focusSkills ?? "", CvProfileId = cvProfileId, JobDescriptionId = jobDescriptionId, Kind = kind is not null && Enum.IsDefined(kind.Value) ? kind.Value : InterviewKind.Technical };
-        model.ConsentToAi = false;
-        ModelState.Remove(nameof(model.ConsentToAi));
-        ModelState.Remove(nameof(model.ConsentedProvider));
-        await interviews.PopulateAsync(model, UserId, ct); return View(model);
+        if (assignmentId is null && (cvProfileId is not null || kind is { } legacy && InterviewService.UsesCvPage(legacy))) return RedirectToAction(nameof(Cv), new { cvProfileId });
+        var model = new CreateInterviewModel { AssignmentId = assignmentId, FocusSkills = focusSkills ?? "", JobDescriptionId = jobDescriptionId, Kind = kind is not null && Enum.IsDefined(kind.Value) ? kind.Value : InterviewKind.Technical };
+        try
+        {
+            await interviews.PopulateAsync(model, UserId, ct);
+            if (InterviewService.UsesCvPage(model.Kind)) return RedirectToAction(nameof(Cv), new { assignmentId });
+        }
+        catch (KeyNotFoundException) { return NotFound(); }
+        model.Ai = await consent.StateAsync(UserId, ct);
+        return View(model);
     }
     [HttpPost, ValidateAntiForgeryToken, Authorize(Roles = Roles.Student)]
     public async Task<IActionResult> Create(CreateInterviewModel model, CancellationToken ct)
@@ -34,28 +39,62 @@ public sealed class InterviewsController(InterviewService interviews, AppDbConte
         if (ModelState.IsValid)
         {
             try { var id = await interviews.CreateAsync(UserId, model, ct); return RedirectToAction(nameof(Room), new { id }); }
+            catch (AiServiceException ex) when (ex.Code == "consent_required") { }
             catch (InvalidOperationException ex) { ModelState.AddModelError("", ex.Message); }
         }
-        // A failed submission can now show a different provider. Require a fresh confirmation.
-        model.ConsentToAi = false;
-        ModelState.Remove(nameof(model.ConsentToAi));
-        ModelState.Remove(nameof(model.ConsentedProvider));
-        await interviews.PopulateAsync(model, UserId, ct); return View(model);
+        return await CreateViewAsync(model, ct);
+    }
+    private async Task<IActionResult> CreateViewAsync(CreateInterviewModel model, CancellationToken ct)
+    {
+        await interviews.PopulateAsync(model, UserId, ct);
+        model.Ai = await consent.StateAsync(UserId, ct);
+        return View(nameof(Create), model);
+    }
+    [Authorize(Roles = Roles.Student)]
+    public async Task<IActionResult> Cv(int? cvProfileId, int? assignmentId, CancellationToken ct)
+    {
+        var model = new CvInterviewModel { CvProfileId = cvProfileId ?? 0, AssignmentId = assignmentId };
+        try { await interviews.PopulateCvAsync(model, UserId, ct); }
+        catch (KeyNotFoundException) { return NotFound(); }
+        if (assignmentId is not null && !InterviewService.UsesCvPage(model.Kind)) return RedirectToAction(nameof(Create), new { assignmentId });
+        model.Ai = await consent.StateAsync(UserId, ct);
+        return View(model);
+    }
+    [HttpPost, ValidateAntiForgeryToken, Authorize(Roles = Roles.Student)]
+    public async Task<IActionResult> Cv(CvInterviewModel model, CancellationToken ct)
+    {
+        var (status, message, code, actionUrl, actionText) = (400, ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage).FirstOrDefault(), (string?)null, (string?)null, (string?)null);
+        if (ModelState.IsValid)
+        {
+            try { return RedirectToAction(nameof(Room), new { id = await interviews.CreateCvAsync(UserId, model, ct) }); }
+            catch (KeyNotFoundException) { return NotFound(); }
+            catch (AiServiceException ex)
+            {
+                (status, code) = (409, ex.Code);
+                message = ex.Code is "consent_required" or "system_quota_daily" or "system_quota_monthly" or "system_disabled" or "not_configured" or "rate_limit" or "system_concurrency" or "email_unconfirmed"
+                    ? ex.Message : "Chưa phân tích được CV nên chưa tạo buổi. CV và lựa chọn vẫn được giữ; hãy thử lại.";
+                (actionUrl, actionText) = ex.Code switch
+                {
+                    "consent_required" => (Url.Action("Index", "AiConsent", new { returnUrl = Url.Action(nameof(Cv), new { cvProfileId = model.CvProfileId, assignmentId = model.AssignmentId }) }), "Đọc và đồng ý (mở tab mới)"),
+                    "email_unconfirmed" => ("/Account/CheckEmail", "Xác nhận email"),
+                    _ => (null, null)
+                };
+            }
+            catch (InvalidOperationException ex) { message = ex.Message; }
+            if (code != "consent_required") ModelState.AddModelError("", message!);
+        }
+        if (SafeHttpError.WantsJson(HttpContext)) return StatusCode(status, new { message, code, actionUrl, actionText, newTab = code == "consent_required" });
+        try { await interviews.PopulateCvAsync(model, UserId, ct); }
+        catch (KeyNotFoundException) { return NotFound(); }
+        model.Ai = await consent.StateAsync(UserId, ct);
+        return View(model);
     }
     [Authorize(Roles = Roles.Student)]
     public async Task<IActionResult> Room(Guid id, CancellationToken ct)
     {
         var session = await interviews.GetOwnedAsync(UserId, id, ct);
         if (session.Status == SessionStatus.Completed) return RedirectToAction(nameof(Report), new { id });
-        return View(new RoomModel { Session = session, AiConfigured = ai.IsConfigured });
-    }
-    [HttpPost, ValidateAntiForgeryToken, Authorize(Roles = Roles.Student)]
-    public async Task<IActionResult> ConsentProvider(Guid id, string provider, bool consent, CancellationToken ct)
-    {
-        if (!consent) { TempData["ProviderError"] = "Hãy xác nhận nhà cung cấp nhận dữ liệu trước khi tiếp tục."; return RedirectToAction(nameof(Room), new { id }); }
-        try { await interviews.ConsentToProviderAsync(UserId, id, provider, ct); }
-        catch (InvalidOperationException ex) { TempData["ProviderError"] = ex.Message; }
-        return RedirectToAction(nameof(Room), new { id });
+        return View(new RoomModel { Session = session, Ai = await consent.StateAsync(UserId, ct) });
     }
     [HttpPost, ValidateAntiForgeryToken, Authorize(Roles = Roles.Student)]
     public async Task Stream(Guid id, string operation, CancellationToken ct)
@@ -78,7 +117,7 @@ public sealed class InterviewsController(InterviewService interviews, AppDbConte
                 await Send("status", new { text = "AI đang nghĩ…" });
                 var turn = await interviews.GenerateNextAsync(UserId, id, chunk => Send(chunk.Length == 0 ? "reset" : "delta", new { text = chunk }), ct);
                 if (turn is null) await Send("ready", new { text = "Bạn đã hoàn tất các câu hỏi. Hãy xem báo cáo." });
-                else await Send("question", new { turn.Id, turn.Question, turn.SequenceNumber, turn.MainQuestionNumber, turn.FollowUpDepth, turn.IsCoding, turn.CodeLanguage, answer = turn.DraftAnswer ?? "" });
+                else await Send("question", new { turn.Id, turn.Question, turn.SequenceNumber, turn.MainQuestionNumber, turn.FollowUpDepth, turn.IsCoding, turn.CodeLanguage, turn.CvEvidence, answer = turn.DraftAnswer ?? "" });
             }
             else await Send("error", new { message = "Thao tác không hợp lệ." });
         }
@@ -92,9 +131,10 @@ public sealed class InterviewsController(InterviewService interviews, AppDbConte
     [Authorize(Roles = Roles.Student)]
     public async Task<IActionResult> Speech(Guid id, Guid turnId, CancellationToken ct)
     {
-        var question = await db.Turns.Where(t => t.Id == turnId && t.SessionId == id && t.Session.StudentId == UserId && t.Session.AiProvider == "Gemini")
+        var question = await db.Turns.Where(t => t.Id == turnId && t.SessionId == id && t.Session.StudentId == UserId)
             .Select(t => t.Question).SingleOrDefaultAsync(ct);
         if (question is null || ai is not GeminiAiService gemini || !ai.IsConfigured) return NotFound();
+        if (!await consent.HasAsync(UserId, ct)) { var required = consent.Required(); return StatusCode(403, new { message = required.Message, code = required.Code }); }
         var cache = HttpContext.RequestServices.GetRequiredService<IMemoryCache>();
         var key = $"speech:{turnId}";
         var user = UserId;
@@ -155,16 +195,30 @@ public sealed class InterviewsController(InterviewService interviews, AppDbConte
             return View("NotEvaluated", session);
         }
         var comments = db.LecturerComments.Where(c => c.SessionId == id);
-        if (session.StudentId != UserId) comments = comments.Where(c => db.Classes.Any(k => k.Id == c.ClassId && k.LecturerId == UserId));
-        return View(new ReportModel { Session = session, Usage = session.StudentId == UserId ? await db.AiRequestLogs.Where(x => x.SessionId == id).ToListAsync(ct) : [], Comments = await comments.OrderBy(c => c.CreatedAt).ToListAsync(ct) });
+        if (session.StudentId != UserId)
+        {
+            comments = comments.Where(c => db.Classes.Any(k => k.Id == c.ClassId && k.LecturerId == UserId));
+            session.Turns.ForEach(t => t.CvEvidence = null);
+        }
+        var progress = session.StudentId == UserId || isLecturer && await db.Classes.AnyAsync(c => c.LecturerId == UserId && c.Members.Any(m => m.StudentId == session.StudentId), ct);
+        return View(new ReportModel
+        {
+            Session = session, Usage = session.StudentId == UserId ? await db.AiRequestLogs.Where(x => x.SessionId == id).ToListAsync(ct) : [], Comments = await comments.OrderBy(c => c.CreatedAt).ToListAsync(ct), WeakQuestions = await WeakQuestionsAsync(id, ct),
+            Progress = progress ? await ProgressService.CompareAsync(db, id, ct) : null,
+            Weak = progress ? await ProgressService.WeakStatsAsync(db, session.StudentId, ct) : null
+        });
     }
     [Authorize(Roles = Roles.Student)]
-    public async Task<IActionResult> Replay(Guid id, CancellationToken ct) => View(await interviews.GetOwnedAsync(UserId, id, ct));
+    public async Task<IActionResult> Replay(Guid id, CancellationToken ct) =>
+        View(new ReportModel { Session = await interviews.GetOwnedAsync(UserId, id, ct), WeakQuestions = await WeakQuestionsAsync(id, ct) });
+    private Task<Dictionary<Guid, WeakQuestion>> WeakQuestionsAsync(Guid sessionId, CancellationToken ct) =>
+        db.WeakQuestions.AsNoTracking().Where(w => w.StudentId == UserId && w.SourceTurn!.SessionId == sessionId).ToDictionaryAsync(w => w.SourceTurnId!.Value, ct);
     [HttpPost, ValidateAntiForgeryToken, Authorize(Roles = Roles.Student)]
     public async Task<IActionResult> Mark(Guid id, MarkTurnModel model, CancellationToken ct)
     {
-        await db.Turns.Where(t => t.Id == model.TurnId && t.SessionId == id && t.Session.StudentId == UserId)
-            .ExecuteUpdateAsync(s => s.SetProperty(t => t.Starred, model.Starred).SetProperty(t => t.NeedsPractice, model.NeedsPractice), ct);
+        try { await interviews.MarkAsync(UserId, id, model, ct); }
+        catch (KeyNotFoundException) { return NotFound(); }
+        TempData["Message"] = "Đã lưu đánh dấu.";
         return RedirectToAction(nameof(Replay), new { id });
     }
     [Authorize(Roles = Roles.Student)]

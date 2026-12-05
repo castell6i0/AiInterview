@@ -6,6 +6,7 @@
     var userInitial = string.IsNullOrWhiteSpace(userName) ? "U" : userName[0].ToString().ToUpperInvariant();
     var historyActive = controller == "Dashboard" && action == "History"
         || controller == "Interviews" && action is "Report" or "Replay" or "Compare";
+    var cvActive = controller == "Interviews" && action == "Cv";
     string Current(bool active) => active ? "page" : null!;
     string Active(bool active) => active ? "active" : "";
     // Background effect per area: rotating Hello World sphere when signed in, falling 0/1 on account pages, drifting tokens elsewhere.
@@ -44,7 +45,9 @@
 <svg class="icon-sprite" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
     <symbol id="i-overview" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1" /><rect x="14" y="3" width="7" height="5" rx="1" /><rect x="14" y="12" width="7" height="9" rx="1" /><rect x="3" y="16" width="7" height="5" rx="1" /></symbol>
     <symbol id="i-practice" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="12" rx="3" /><path d="M19 10v1a7 7 0 0 1-14 0v-1M12 18v4M8 22h8" /></symbol>
+    <symbol id="i-cv" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="9" cy="10" r="2.5" /><path d="M5 17a4 4 0 0 1 8 0M16 9h2M16 13h2" /></symbol>
     <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8M14 7h7v7" /></symbol>
+    <symbol id="i-weak" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="4" /><path d="M12 3v3M12 18v3M3 12h3M18 12h3" /></symbol>
     <symbol id="i-profile" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h5" /></symbol>
     <symbol id="i-classes" viewBox="0 0 24 24"><path d="M22 10 12 5 2 10l10 5 10-5zM6 12v5c0 1.5 2.7 3 6 3s6-1.5 6-3v-5" /></symbol>
     <symbol id="i-teach" viewBox="0 0 24 24"><path d="M2 3h20M4 3v11a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V3M12 15v4M8 21l4-2 4 2" /></symbol>
@@ -53,7 +56,6 @@
     <symbol id="i-positions" viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="14" rx="2" /><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2M2 13h20" /></symbol>
     <symbol id="i-questions" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01" /></symbol>
     <symbol id="i-rubric" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6" /></symbol>
-    <symbol id="i-ai" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2" /><rect x="9" y="9" width="6" height="6" /><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3" /></symbol>
     <symbol id="i-help" viewBox="0 0 24 24"><path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2zM22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z" /></symbol>
     <symbol id="i-data" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></symbol>
     <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" /></symbol>
@@ -83,7 +85,9 @@
             @if (User.IsInRole(Roles.Student))
             {
                 <a class="nav-item @Active(controller == "Dashboard" && !historyActive)" aria-current="@Current(controller == "Dashboard" && !historyActive)" href="/Dashboard" title="Tổng quan"><svg class="nav-icon" aria-hidden="true" focusable="false"><use href="#i-overview" /></svg><span class="nav-label">Tổng quan</span></a>
-                <a class="nav-item @Active(controller == "Interviews" && !historyActive)" aria-current="@Current(controller == "Interviews" && !historyActive)" href="/Interviews/Create" title="Luyện phỏng vấn"><svg class="nav-icon" aria-hidden="true" focusable="false"><use href="#i-practice" /></svg><span class="nav-label">Luyện phỏng vấn</span></a>
+                <a class="nav-item @Active(controller == "Interviews" && !historyActive && !cvActive)" aria-current="@Current(controller == "Interviews" && !historyActive && !cvActive)" href="/Interviews/Create" title="Luyện phỏng vấn"><svg class="nav-icon" aria-hidden="true" focusable="false"><use href="#i-practice" /></svg><span class="nav-label">Luyện phỏng vấn</span></a>
+                <a class="nav-item @Active(cvActive)" aria-current="@Current(cvActive)" href="/Interviews/Cv" title="Phỏng vấn theo CV"><svg class="nav-icon" aria-hidden="true" focusable="false"><use href="#i-cv" /></svg><span class="nav-label">Phỏng vấn theo CV</span></a>
+                <a class="nav-item @Active(controller == "Practice")" aria-current="@Current(controller == "Practice")" href="/Practice" title="Luyện điểm yếu"><svg class="nav-icon" aria-hidden="true" focusable="false"><use href="#i-weak" /></svg><span class="nav-label">Luyện điểm yếu</span></a>
                 <a class="nav-item @Active(historyActive)" aria-current="@Current(historyActive)" href="/Dashboard/History" title="Lịch sử &amp; tiến bộ"><svg class="nav-icon" aria-hidden="true" focusable="false"><use href="#i-history" /></svg><span class="nav-label">Lịch sử &amp; tiến bộ</span></a>
                 <a class="nav-item @Active(controller == "Profile")" aria-current="@Current(controller == "Profile")" href="/Profile" title="Hồ sơ · CV · JD"><svg class="nav-icon" aria-hidden="true" focusable="false"><use href="#i-profile" /></svg><span class="nav-label">Hồ sơ · CV · JD</span></a>
                 <a class="nav-item @Active(controller == "Classes")" aria-current="@Current(controller == "Classes")" href="/Classes" title="Lớp của tôi"><svg class="nav-icon" aria-hidden="true" focusable="false"><use href="#i-classes" /></svg><span class="nav-label">Lớp của tôi</span></a>
@@ -103,8 +107,7 @@
                 <a class="nav-item @Active(questionsActive)" aria-current="@Current(questionsActive)" href="/Admin/Questions" title="Ngân hàng câu hỏi"><svg class="nav-icon" aria-hidden="true" focusable="false"><use href="#i-questions" /></svg><span class="nav-label">Ngân hàng câu hỏi</span></a>
                 <a class="nav-item @Active(controller == "Admin" && action == "Rubric")" aria-current="@Current(controller == "Admin" && action == "Rubric")" href="/Admin/Rubric" title="Tiêu chí &amp; trọng số"><svg class="nav-icon" aria-hidden="true" focusable="false"><use href="#i-rubric" /></svg><span class="nav-label">Tiêu chí &amp; trọng số</span></a>
             }
-            <div class="nav-caption mt-4">Cài đặt &amp; hỗ trợ</div>
-            <a class="nav-item @Active(controller == "AiSettings")" aria-current="@Current(controller == "AiSettings")" href="/AiSettings" title="Cài đặt AI"><svg class="nav-icon" aria-hidden="true" focusable="false"><use href="#i-ai" /></svg><span class="nav-label">Cài đặt AI</span></a>
+            <div class="nav-caption mt-4">Hỗ trợ</div>
             <a class="nav-item @Active(controller == "Home" && action == "Help")" aria-current="@Current(controller == "Home" && action == "Help")" href="/Home/Help" title="Hướng dẫn sử dụng"><svg class="nav-icon" aria-hidden="true" focusable="false"><use href="#i-help" /></svg><span class="nav-label">Hướng dẫn sử dụng</span></a>
             <a class="nav-item @Active(controller == "Home" && action == "Privacy")" aria-current="@Current(controller == "Home" && action == "Privacy")" href="/Home/Privacy" title="Dữ liệu của bạn"><svg class="nav-icon" aria-hidden="true" focusable="false"><use href="#i-data" /></svg><span class="nav-label">Dữ liệu của bạn</span></a>
         </nav>

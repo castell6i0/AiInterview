@@ -1,0 +1,112 @@
+@model PracticeQuestionModel
+@{
+    ViewData["Title"] = "Luyện lại câu hỏi";
+    var q = Model.Question;
+    var turn = q.SourceTurn;
+    var mastered = q.Status == WeakQuestionStatus.Mastered;
+    var hasDraft = q.DraftAnswer is not null && !Model.Busy;
+    var aiBlocked = Model.Ai.Access is AiAccess.Unavailable or AiAccess.EmailUnconfirmed;
+    var tags = q.SkillTags.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+    var sourceText = turn is not null ? $"Buổi {Ui.Date(turn.Session.CreatedAt)}" : $"Lớp {q.QuestionBank?.Class?.Name}";
+    var reported = turn?.Session.Status == SessionStatus.Completed;
+    var scores = string.Join(" · ", new[] { q.FirstScore is decimal f ? $"Lần đầu {f:0.00}" : null, q.LastScore is decimal l ? $"Gần nhất {l:0.00}" : null, $"{q.AttemptCount} lần luyện" }.Where(x => x is not null));
+}
+<a asp-action="Index" class="btn btn-secondary btn-back"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-back" /></svg>Luyện điểm yếu</a>
+<div class="page-heading"><div><h1>Luyện lại câu hỏi</h1><p><span class="pill @(mastered ? "pill-ok" : "pill-warn")">@(mastered ? "Đã vững" : "Đang luyện")</span> @scores</p></div></div>
+<partial name="_AiNotice" model="Model.Ai" />
+@if (Model.TopicQuery is not null) { <p class="help-text mt-0">Đang luyện theo chủ đề: <strong>@string.Join(", ", Model.Topics)</strong> · <a asp-action="Question" asp-route-id="@q.Id">Luyện mọi chủ đề</a></p> }
+<div class="setup-layout">
+    <div class="setup-main">
+        @if (Model.Current is { } current)
+        {
+            var score = Ui.Score(current.Attempt.OverallScore);
+            var now = current.Attempt.OverallScore;
+            var number = current.Attempt.AttemptNumber;
+            var onVariant = current.Attempt.VariantQuestion is not null;
+            var wasMastered = number > 1 && current.Before >= WeakPracticeService.MasteredFrom && !onVariant;
+            <section class="card" id="result" tabindex="-1" aria-labelledby="resultHeading"><div class="card-body">
+                <h2 class="h5" id="resultHeading">Lần @number · @Ui.Time(current.Attempt.CreatedAt)</h2>
+                <p class="preserve text-muted">@if (onVariant) { <span class="section-label">Câu tương tự</span><br /> }@(current.Attempt.VariantQuestion ?? q.Question)</p>
+                <div class="score-line score-@score.Band"><span class="score-value">@now.ToString("0.00")</span><span class="kpi-unit">/10</span><span class="score-label">@score.Label</span>
+                    @if (current.Before is decimal before) { var delta = Ui.Delta(now, before); <span class="small text-muted"><span class="score-value @delta.Tone">@delta.Text @delta.Word</span> so với @(number > 1 ? $"lần {number - 1}" : "điểm trong buổi") (@before.ToString("0.00"))</span> }
+                    else { <span class="small text-muted">Lần chấm đầu tiên</span> }
+                </div>
+                <p class="mt-2">@(now < WeakPracticeService.MasteredFrom
+                    ? onVariant ? "Chưa đạt câu tương tự nên câu quay về câu gốc để ôn lại." : wasMastered ? "Dưới 7 điểm nên câu quay về Đang luyện." : $"Còn {WeakPracticeService.MasteredFrom - now:0.00} điểm để đạt mốc vững 7."
+                    : onVariant ? "Đạt mốc 7 ở câu tương tự. Câu đã chuyển sang Đã vững." : wasMastered ? "Vẫn giữ mốc 7." : "Đạt mốc 7 ở câu gốc. Trả lời thêm một câu tương tự cùng chủ đề để xác nhận Đã vững.")</p>
+                <partial name="_PracticeResult" model="current" />
+                <div class="support-action-row mt-4">
+                    @if (q.VariantQuestion is not null) { <a asp-action="Question" asp-route-id="@q.Id" asp-route-topics="@Model.TopicQuery" class="btn btn-primary">Trả lời câu tương tự</a> }
+                    @if (Model.NextId is int next) { <a asp-action="Question" asp-route-id="@next" asp-route-topics="@Model.TopicQuery" class="btn @(q.VariantQuestion is null ? "btn-primary" : "btn-secondary")">Luyện câu tiếp theo</a> }
+                    else { <a asp-action="Index" class="btn @(q.VariantQuestion is null ? "btn-primary" : "btn-secondary")">Về danh sách luyện</a> }
+                    @if (q.VariantQuestion is null) { <a asp-action="Question" asp-route-id="@q.Id" asp-route-topics="@Model.TopicQuery" class="btn btn-secondary">Trả lời lại câu này</a> }
+                </div>
+            </div></section>
+        }
+        else
+        {
+            <section class="room-main" aria-labelledby="practiceQuestion">
+                <div class="room-question">
+                    @if (q.VariantQuestion is not null)
+                    {
+                        <span class="section-label">Câu tương tự</span>
+                        <p class="help-text mt-1">Bạn đã đạt 7 ở câu gốc. Câu này hỏi cùng kiến thức theo cách khác; đạt từ 7 thì câu chuyển sang Đã vững, dưới 7 thì quay về câu gốc.</p>
+                    }
+                    else if (Model.PreviousTurns.Count > 0)
+                    {
+                        <details class="practice-more" open><summary>Câu gốc và phần đã trao đổi (@Model.PreviousTurns.Count lượt)</summary>
+                            @foreach (var previous in Model.PreviousTurns)
+                            {
+                                <div class="mb-3"><span class="section-label">@(previous.FollowUpDepth == 0 ? "Câu gốc" : $"Hỏi thêm {previous.FollowUpDepth}")</span><p class="preserve mt-1 mb-2">@previous.Question</p><div class="quote preserve">@(previous.Status == TurnStatus.Skipped ? "Đã bỏ qua" : previous.Answer)</div></div>
+                            }
+                        </details>
+                    }
+                    <div class="question-text preserve" id="practiceQuestion">@(q.VariantQuestion ?? q.Question)</div>
+                </div>
+                <form asp-action="Submit" asp-route-id="@q.Id" asp-route-topics="@Model.TopicQuery" method="post" class="room-answer" id="practiceForm" data-preserve-on-limit data-rate-group="practice" data-timeout-seconds="@Model.TimeoutSeconds" data-busy-text="Đang chấm câu trả lời, vui lòng giữ trang mở. Bài của bạn đã được lưu.">
+                    <input type="hidden" name="attempt" value="@(q.AttemptCount + 1)" />
+                    @if (Model.Busy) { <div class="alert alert-info support-action-row mt-3 mb-0" role="status"><span>Bài của bạn đang được chấm. Tải lại trang sau ít phút để xem kết quả.</span> <a asp-action="Question" asp-route-id="@q.Id" asp-route-topics="@Model.TopicQuery" class="btn btn-secondary btn-sm">Tải lại trang</a></div> }
+                    else if (hasDraft) { <div class="alert alert-info mt-3 mb-0" role="status">Bài bạn nộp lần trước chưa được chấm. Nội dung còn trong ô bên dưới.</div> }
+                    <div class="answer-toolbar"><label for="practiceAnswer"><strong>Câu trả lời của bạn</strong></label><span class="answer-hint">Ý chính, cách làm, một ví dụ</span><span class="small text-muted" id="practiceCount">@Model.Answer.Replace("\r\n", "\n").Length.ToString("N0") / 20.000 ký tự</span></div>
+                    <textarea class="form-control @(q.IsCoding ? "code-input" : "")" id="practiceAnswer" name="answer" required maxlength="20000" readonly="@Model.Busy" aria-invalid="@(Model.Error is null ? null : "true")" aria-describedby="practiceError" spellcheck="@(q.IsCoding ? "false" : null)">
+@Model.Answer</textarea>
+                    <p class="field-validation-error practice-error" id="practiceError" role="alert">@Model.Error</p>
+                    @if (q.IsCoding) { <p class="help-text practice-error">Code được AI review, không chạy.</p> }
+                    <div class="room-answer-actions justify-content-end"><button type="submit" class="btn btn-primary" disabled="@(aiBlocked || Model.Busy)" aria-describedby="@(aiBlocked ? "aiNotice" : null)">@(hasDraft ? "Chấm lại bài này" : "Nộp và chấm điểm")</button></div>
+                </form>
+            </section>
+        }
+        <section aria-labelledby="attemptsHeading">
+            <h2 class="h4" id="attemptsHeading">Các lần đã luyện</h2>
+            <div class="d-grid gap-2">
+                @if (turn is not null && q.FirstScore is decimal first) { <div class="card"><div class="card-body support-action-row"><span>Trong buổi phỏng vấn · <span class="score-value score-@Ui.Score(first).Band">@first.ToString("0.00")</span> @Ui.Score(first).Label</span>@if (reported) { <a asp-controller="Interviews" asp-action="Report" asp-route-id="@turn.SessionId" class="btn btn-sm btn-secondary">Xem báo cáo</a> }</div></div> }
+                @foreach (var item in Model.Results)
+                {
+                    var score = Ui.Score(item.Attempt.OverallScore);
+                    <details class="card optional-section">
+                        <summary class="card-body">Lần @item.Attempt.AttemptNumber@(item.Attempt.VariantQuestion is null ? "" : " · Câu tương tự") · @Ui.Time(item.Attempt.CreatedAt) · <span class="score-value score-@score.Band">@item.Attempt.OverallScore.ToString("0.00")</span> @score.Label@if (item.Before is decimal before) { var delta = Ui.Delta(item.Attempt.OverallScore, before); <text> · <span class="score-value @delta.Tone">@delta.Text @delta.Word</span></text> }</summary>
+                        <div class="card-body pt-0">@if (item.Attempt.VariantQuestion is { } asked) { <p class="preserve text-muted">@asked</p> }<partial name="_PracticeResult" model="item" /></div>
+                    </details>
+                }
+                @if (Model.Results.Count == 0) { <p class="text-muted mb-0">Chưa có lần luyện nào. Kết quả sẽ xuất hiện ở đây sau khi chấm.</p> }
+            </div>
+        </section>
+    </div>
+    <aside class="setup-summary" aria-labelledby="progressHeading"><div class="card"><div class="card-body">
+        <h2 id="progressHeading" class="h4">Tiến trình câu này</h2>
+        <partial name="_Mastery" model="(q.FirstScore, q.LastScore)" />
+        <dl class="setup-summary-list">
+            <dt>Trạng thái</dt><dd>@(mastered ? "Đã vững" : "Đang luyện")</dd>
+            <dt>Lần đầu</dt><dd>@(q.FirstScore?.ToString("0.00") ?? "Chưa có điểm")</dd>
+            <dt>Gần nhất</dt><dd>@(q.LastScore?.ToString("0.00") ?? "Chưa có điểm")</dd>
+            <dt>Số lần luyện</dt><dd>@q.AttemptCount</dd>
+            <dt>Nguồn</dt><dd>@sourceText@if (reported) { <text> · <a asp-controller="Interviews" asp-action="Report" asp-route-id="@turn!.SessionId">Xem báo cáo</a></text> }</dd>
+            <dt>Bối cảnh</dt><dd>@q.Position.Name · @ClassroomUi.Label(q.Level) · @Ui.Label(q.Language) · @Ui.Label(q.Kind)</dd>
+            <dt>Rubric</dt><dd>@q.RubricVersion.Name</dd>
+            <dt>Chủ đề</dt><dd>@if (tags.Length == 0) { <text>—</text> } @foreach (var tag in tags) { <span class="tag">@tag</span> }</dd>
+        </dl>
+        @if (Model.Current is null && Model.NextId is int skip) { <a asp-action="Question" asp-route-id="@skip" asp-route-topics="@Model.TopicQuery" class="btn btn-secondary w-100">Sang câu tiếp theo</a> }
+        <p class="help-text mb-0">Điểm luyện lại không đổi điểm của buổi phỏng vấn.</p>
+    </div></div></aside>
+</div>
+@section Scripts { <script src="~/js/practice.js" asp-append-version="true"></script> }

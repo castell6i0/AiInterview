@@ -1,9 +1,9 @@
-using System.ComponentModel.DataAnnotations;
 using AiInterview.Domain.Entities;
+using AiInterview.Web.Services;
 
 namespace AiInterview.Web.ViewModels;
 
-public sealed record ProgressPoint(Guid Id, string Position, string Date, decimal Score, double? WordsPerMinute, double? ThinkingSeconds, double? FillerCount, double? LongPauseCount, double? WordCount);
+public sealed record ProgressPoint(Guid Id, string Context, string Position, string Date, decimal Score, double? WordsPerMinute, double? ThinkingSeconds, double? FillerCount, double? LongPauseCount, double? WordCount);
 public sealed record SkillProgress(string Skill, decimal Score, int AnswerCount);
 public sealed record QuestionRecommendation(int Id, string Content, string Position, InterviewLevel Level, InterviewLanguage Language, InterviewKind Kind, string CompanyType, string[] Skills);
 public sealed class DashboardModel
@@ -21,18 +21,9 @@ public sealed class DashboardModel
     public List<ProgressPoint> Progress { get; set; } = [];
     public List<SkillProgress> Skills { get; set; } = [];
     public List<QuestionRecommendation> Recommendations { get; set; } = [];
-    public PracticeWeakModel Practice { get; set; } = new();
-}
-public sealed class PracticeWeakModel
-{
-    [Required(ErrorMessage = "Hãy tải lại trang và xác nhận nhà cung cấp AI trước khi tiếp tục.")]
-    [RegularExpression("^(Gemini|OpenAI)$", ErrorMessage = "Hãy tải lại trang và xác nhận nhà cung cấp AI trước khi tiếp tục.")]
-    public string ConsentedProvider { get; set; } = "";
-    [Range(1, int.MaxValue)] public int PositionId { get; set; }
-    [EnumDataType(typeof(InterviewLanguage))] public InterviewLanguage Language { get; set; }
-    [EnumDataType(typeof(InterviewLevel))] public InterviewLevel Level { get; set; }
-    [Range(typeof(bool), "true", "true", ErrorMessage = "Hãy đồng ý gửi câu trả lời tới nhà cung cấp AI đã chọn để luyện tập và chấm điểm.")]
-    public bool Consent { get; set; }
+    public AiAccessState Ai { get; set; } = null!;
+    public int PracticingCount { get; set; }
+    public int MasteredCount { get; set; }
 }
 public sealed class HistoryModel
 {

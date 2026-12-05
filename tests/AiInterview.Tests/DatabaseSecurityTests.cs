@@ -165,9 +165,9 @@ public sealed class DatabaseSecurityTests
         new(db, new UnusedAi(), new DeliveryAnalyticsService(), Options.Create(new GeminiOptions()), limits, gate);
 
     private static async Task<CreateInterviewModel> Input(AppDbContext db) => new()
-    { PositionId = await db.Positions.Select(x => x.Id).FirstAsync(), QuestionCount = 5, ConsentToAi = true, ConsentedProvider = "Gemini" };
+    { PositionId = await db.Positions.Select(x => x.Id).FirstAsync(), QuestionCount = 5 };
 
-    private static InterviewsController Controller(AppDbContext db, string user, string role) => new(Interviews(db), db, new UnusedAi())
+    private static InterviewsController Controller(AppDbContext db, string user, string role) => new(Interviews(db), db, new UnusedAi(), new AiConsentService(db, new UnusedAi()))
     {
         ControllerContext = new ControllerContext
         { HttpContext = new DefaultHttpContext { User = new ClaimsPrincipal(new ClaimsIdentity(new[] { new Claim(ClaimTypes.NameIdentifier, user), new Claim(ClaimTypes.Role, role) }, "test")) } }

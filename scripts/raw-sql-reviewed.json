@@ -5,6 +5,11 @@
     "reason": "DDL migration constants only; preflight existing length violations without data loss; DatabaseSecurityTests exercises migration, rollback and enforcement."
   },
   {
+    "path": "src/AiInterview.Infrastructure/Persistence/Migrations/20261204030242_AddWeakPracticeCvAndClassBank.cs",
+    "sha256": "C049F37016DB9BD754467EB35C46E2CE571D199762142565B04C92ED1D972E13",
+    "reason": "Constant set-based SQL, no user-input: backfills WeakQuestions and NeedsPractice from graded turns; Down removes only class questions before dropping ClassId. WeakPracticeSchemaSqlTests covers backfill, oversized legacy text, rollback and re-upgrade."
+  },
+  {
     "path": "src/AiInterview.Web/Services/LocalDbStartup.cs",
     "sha256": "184B9741F2477951F83353D3EC1994F7E4862BB1E26B2B6221030708CA2DE915",
     "reason": "Infrastructure readiness SELECT 1 constant, no user-input SQL; LocalDbStartupTests covers named LocalDB startup."

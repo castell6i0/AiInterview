@@ -274,7 +274,7 @@ public sealed class ClassroomSqlIntegrationTests
         Assert.True((await verify.Classes.SingleAsync(c => c.Id == classroom.Id)).IsActive);
     }
 
-    private static async Task<ApplicationUser> CreateLecturer(SqlIntegrationTests.SqlDatabase sql)
+    internal static async Task<ApplicationUser> CreateLecturer(SqlIntegrationTests.SqlDatabase sql)
     {
         var user = await sql.CreateStudentAsync();
         await using var scope = sql.Services.CreateAsyncScope();
@@ -285,7 +285,7 @@ public sealed class ClassroomSqlIntegrationTests
         return current;
     }
 
-    private static async Task<(Classroom Class, Assignment Assignment)> CreateClassAndAssignment(AppDbContext db, string lecturer, string student)
+    internal static async Task<(Classroom Class, Assignment Assignment)> CreateClassAndAssignment(AppDbContext db, string lecturer, string student)
     {
         var service = new LecturerService(db);
         var classId = await service.CreateAsync(lecturer, "Lớp tích hợp SQL");
@@ -304,7 +304,7 @@ public sealed class ClassroomSqlIntegrationTests
         DueAtVietnam = DateTime.UtcNow.AddDays(1).AddHours(7)
     };
 
-    private static InterviewSession Completed(string student, Assignment assignment)
+    internal static InterviewSession Completed(string student, Assignment assignment)
     {
         var session = new InterviewSession
         {

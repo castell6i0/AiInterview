@@ -1,5 +1,6 @@
 using AiInterview.Domain.Entities;
 using AiInterview.Infrastructure.Persistence;
+using AiInterview.Web.Helpers;
 using AiInterview.Web.ViewModels;
 using Microsoft.EntityFrameworkCore;
 
@@ -22,8 +23,8 @@ public sealed class DashboardService(AppDbContext db)
             ((positionId.HasValue || language.HasValue || level.HasValue) &&
              await db.Sessions.AsNoTracking().AnyAsync(x => x.StudentId == user, ct));
         // Only complete reports represent comparable attempts. Incomplete attempts stay in history.
-        var reports = await query.Where(x => x.Status == SessionStatus.Completed && x.Evaluation != null && !x.Evaluation.IsProvisional && x.Evaluation.CompletionRate == 100)
-            .Include(x => x.Position).Include(x => x.Evaluation)
+        var reports = await query.Where(ProgressService.Complete)
+            .Include(x => x.Position).Include(x => x.RubricVersion).Include(x => x.Evaluation)
             .Include(x => x.Turns).ThenInclude(x => x.Evaluation)
             .Include(x => x.Turns).ThenInclude(x => x.DeliveryMetric)
             .AsSplitQuery().OrderByDescending(x => x.CreatedAt).Take(100).ToListAsync(ct);
@@ -32,28 +33,31 @@ public sealed class DashboardService(AppDbContext db)
         model.Progress = reports.OrderBy(x => x.CreatedAt).Select(x =>
         {
             var metrics = x.Turns.Where(t => t.DeliveryMetric != null).Select(t => t.DeliveryMetric!).ToArray();
-            return new ProgressPoint(x.Id, $"{x.Position.Name} · {x.Level} · {(x.Language == InterviewLanguage.Vietnamese ? "Việt" : "Anh")}", x.CreatedAt.ToOffset(TimeSpan.FromHours(7)).ToString("dd/MM HH:mm"), x.Evaluation!.OverallScore,
+            return new ProgressPoint(x.Id, ProgressContext.Of(x).ToString(), $"{x.Position.Name} · {x.Level} · {(x.Language == InterviewLanguage.Vietnamese ? "Việt" : "Anh")} · {Ui.Label(x.Kind)} · {x.RubricVersion.Name}", x.CreatedAt.ToOffset(TimeSpan.FromHours(7)).ToString("dd/MM HH:mm"), x.Evaluation!.OverallScore,
                 Average(metrics.Select(m => m.WordsPerMinute)), Average(metrics.Select(m => m.ThinkingSeconds)),
                 Average(metrics.Select(m => (double?)m.FillerCount)), Average(metrics.Select(m => (double?)m.LongPauseCount)), Average(metrics.Select(m => (double?)m.WordCount)));
         }).ToList();
         model.Skills = CalculateSkills(reports);
         var last = model.Recent.FirstOrDefault(x => model.Positions.Any(p => p.Id == x.PositionId));
-        model.Practice = new PracticeWeakModel { PositionId = positionId ?? last?.PositionId ?? model.Positions.FirstOrDefault()?.Id ?? 0,
-            Language = language ?? last?.Language ?? InterviewLanguage.Vietnamese, Level = level ?? last?.Level ?? InterviewLevel.Intern };
+        var weakPosition = positionId ?? last?.PositionId ?? model.Positions.FirstOrDefault()?.Id ?? 0;
+        var weakLanguage = language ?? last?.Language ?? InterviewLanguage.Vietnamese;
+        var weakLevel = level ?? last?.Level ?? InterviewLevel.Intern;
 
-        var weak = await WeakSkillsAsync(user, model.Practice.PositionId, model.Practice.Language, model.Practice.Level, ct);
+        var weak = await WeakSkillsAsync(user, weakPosition, weakLanguage, weakLevel, ct);
         if (weak.Length > 0)
         {
-            var bank = await db.Questions.AsNoTracking().Where(x => x.IsActive && x.Position.IsActive && x.PositionId == model.Practice.PositionId && x.Language == model.Practice.Language && x.Level == model.Practice.Level)
+            var bank = await db.Questions.AsNoTracking().Where(x => x.ClassId == null && x.IsActive && x.Position.IsActive && x.PositionId == weakPosition && x.Language == weakLanguage && x.Level == weakLevel)
                 .Include(x => x.Position).Include(x => x.Tags).ThenInclude(x => x.Skill).ToListAsync(ct);
             model.Recommendations = bank.Where(x => x.Tags.Any(t => weak.Contains(t.Skill.Name, StringComparer.OrdinalIgnoreCase)))
                 .OrderByDescending(x => x.Tags.Count(t => weak.Contains(t.Skill.Name, StringComparer.OrdinalIgnoreCase))).ThenBy(x => x.Id).Take(6)
                 .Select(x => new QuestionRecommendation(x.Id, x.Content, x.Position.Name, x.Level, x.Language, x.Kind, x.CompanyType, x.Tags.Select(t => t.Skill.Name).ToArray())).ToList();
         }
+        model.PracticingCount = await db.WeakQuestions.CountAsync(x => x.StudentId == user && x.Status == WeakQuestionStatus.Practicing, ct);
+        model.MasteredCount = await db.WeakQuestions.CountAsync(x => x.StudentId == user && x.Status == WeakQuestionStatus.Mastered, ct);
         return model;
     }
 
-    public async Task<string[]> WeakSkillsAsync(string user, int positionId, InterviewLanguage language, InterviewLevel level, CancellationToken ct)
+    private async Task<string[]> WeakSkillsAsync(string user, int positionId, InterviewLanguage language, InterviewLevel level, CancellationToken ct)
     {
         var reports = await db.Sessions.AsNoTracking().Where(x => x.StudentId == user && x.PositionId == positionId && x.Language == language && x.Level == level &&
                 x.Status == SessionStatus.Completed && x.Evaluation != null && !x.Evaluation.IsProvisional && x.Evaluation.CompletionRate == 100)

@@ -40,7 +40,7 @@
         <div class="col-md-3"><label asp-for="Language" class="form-label">Ngôn ngữ</label><select asp-for="Language" class="form-select@(Invalid("Language"))" asp-items="ClassroomUi.Options<InterviewLanguage>()"></select><div class="invalid-feedback">@Err("Language")</div></div>
         <div class="col-md-8"><label asp-for="Kind" class="form-label">Loại phỏng vấn</label><select asp-for="Kind" class="form-select@(Invalid("Kind"))" asp-items="ClassroomUi.Options<InterviewKind>()"></select><div class="invalid-feedback">@Err("Kind")</div></div>
         <div class="col-md-4"><label asp-for="QuestionCount" class="form-label"></label><input asp-for="QuestionCount" type="number" min="5" max="10" class="form-control@(Invalid("QuestionCount"))" /><div class="invalid-feedback">@Err("QuestionCount")</div></div>
-        <div class="col-12"><div class="alert alert-info mb-0">Bài tập giữ rubric đang hoạt động tại thời điểm giao. Với bài theo CV hoặc JD, sinh viên chọn tài liệu của mình khi tạo buổi. Bài nộp muộn vẫn được lưu và có nhãn riêng.</div></div>
+        <div class="col-12"><div class="alert alert-info mb-0">Bài tập giữ rubric đang hoạt động tại thời điểm giao. Bài Dự án hoặc Theo CV: sinh viên chọn CV ở trang Phỏng vấn theo CV. Bài theo JD: sinh viên chọn JD khi tạo buổi. Bài nộp muộn vẫn được lưu và có nhãn riêng.</div></div>
         <div class="col-12"><button class="btn btn-primary" type="submit">Giao bài cho cả lớp</button></div>
     </div>
 </form></div></div>

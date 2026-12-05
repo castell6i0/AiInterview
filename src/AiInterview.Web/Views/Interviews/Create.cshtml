@@ -1,12 +1,20 @@
 @model CreateInterviewModel
-@{ ViewData["Title"] = "Tạo buổi luyện"; }
+@{ ViewData["Title"] = "Tạo buổi luyện"; var aiBlocked = Model.Ai.Access is AiAccess.Unavailable or AiAccess.EmailUnconfirmed; }
 <div class="page-heading">
     <div><h1>Tạo buổi luyện</h1><p>Chọn vị trí và cách trả lời. Mới bắt đầu thì để 5 câu.</p></div>
 </div>
-@if (!Model.AiConfigured) { <div class="alert alert-warning" role="alert"><p><strong>Cần kết nối @ActiveAi.Provider để bắt đầu.</strong> Hãy kết nối AI trước, rồi quay lại chọn buổi luyện.</p><div class="support-actions"><a asp-controller="AiSettings" asp-action="Index" asp-route-returnUrl="@Url.Action("Create", "Interviews", new { assignmentId = Model.AssignmentId, cvProfileId = Model.CvProfileId, jobDescriptionId = Model.JobDescriptionId, kind = Model.Kind })" class="btn btn-secondary btn-sm">Mở Cài đặt AI để nhập key →</a></div></div> }
+@if (Model.Ai.Access == AiAccess.ConsentRequired && Context.Request.Method != "POST")
+{
+    <partial name="_AiConsentCard" model="@(new AiConsentPageModel(Model.Ai.Provider, Model.Ai.PreviousProvider, $"{Context.Request.Path}{Context.Request.QueryString}"))" />
+    return;
+}
+@if (Model.Ai.Access == AiAccess.ConsentRequired)
+{
+    <div id="aiNotice" class="alert alert-warning support-action-row" role="alert"><span><strong>Cần bạn đồng ý gửi dữ liệu cho @Model.Ai.Provider trước khi tiếp tục.</strong> Đồng ý ở tab mới rồi bấm gửi lại; nội dung bên dưới vẫn được giữ.</span> <a class="btn btn-secondary btn-sm" asp-controller="AiConsent" asp-action="Index" asp-route-returnUrl="/Interviews/Create" target="_blank" rel="noopener">Đọc và đồng ý (mở tab mới)</a></div>
+}
+else { <partial name="_AiNotice" model="Model.Ai" /> }
 @if (Model.AssignmentId.HasValue) { <div class="alert alert-info"><strong>Bài tập: @Model.AssignmentTitle.</strong> Giữ đúng vị trí, cấp độ, ngôn ngữ, loại và số câu giảng viên yêu cầu.</div> }
 <form asp-action="Create" method="post" id="createInterviewForm">
-    <input type="hidden" name="ConsentedProvider" value="@ActiveAi.Provider" />
     <input asp-for="AssignmentId" type="hidden" />
     <div asp-validation-summary="All" role="alert"></div>
     <div class="setup-layout">
@@ -17,7 +25,7 @@
                 <div class="row g-3">
                     <div class="col-md-8"><label asp-for="PositionId" class="form-label">Vị trí ứng tuyển <span class="text-danger" aria-hidden="true">*</span></label><select asp-for="PositionId" class="form-select" required><option value="">Chọn vị trí ứng tuyển</option>@foreach (var p in Model.Positions) { <option value="@p.Id">@p.Name</option> }</select></div>
                     <div class="col-md-4"><label asp-for="Level" class="form-label">Cấp độ</label><select asp-for="Level" class="form-select">@foreach (var v in Enum.GetValues<InterviewLevel>()) { <option value="@((int)v)">@Ui.Label(v)</option> }</select></div>
-                    <div class="col-md-8"><label asp-for="Kind" class="form-label">Nội dung phỏng vấn</label><select asp-for="Kind" class="form-select" aria-describedby="kindHelp">@foreach (var v in Enum.GetValues<InterviewKind>()) { <option value="@((int)v)">@Ui.Label(v)</option> }</select><p id="kindHelp" class="help-text">Ôn kiến thức chuyên môn qua câu hỏi và tình huống thực tế.</p></div>
+                    <div class="col-md-8"><label asp-for="Kind" class="form-label">Nội dung phỏng vấn</label><select asp-for="Kind" class="form-select" aria-describedby="kindHelp">@foreach (var v in new[] { InterviewKind.Technical, InterviewKind.Behavioral, InterviewKind.JobDescription, InterviewKind.Mixed, InterviewKind.Coding }) { <option value="@((int)v)">@Ui.Label(v)</option> }</select><p id="kindHelp" class="help-text">Ôn kiến thức chuyên môn qua câu hỏi và tình huống thực tế.</p>@if (!Model.AssignmentId.HasValue) { <p class="help-text mb-0">Muốn được hỏi theo dự án và kinh nghiệm của bạn? <a asp-action="Cv">Phỏng vấn theo CV</a></p> }</div>
                     <div class="col-md-4"><label asp-for="QuestionCount" class="form-label">Số câu chính</label><select asp-for="QuestionCount" class="form-select">@for (var i = 5; i <= 10; i++) { <option value="@i">@i câu</option> }</select><p class="help-text">Mới bắt đầu? Chọn 5 câu.</p></div>
                 </div>
             </div></section>
@@ -31,16 +39,15 @@
                 </div>
                 <p id="modeHelp" class="help-text mb-0 mt-3">Bạn gõ câu trả lời và gửi khi đã sẵn sàng.</p>
             </div></section>
-            <details class="card optional-section" id="personalization" open="@(Model.CvProfileId.HasValue || Model.JobDescriptionId.HasValue || Model.Kind is InterviewKind.Project or InterviewKind.JobDescription || !string.IsNullOrWhiteSpace(Model.FocusSkills))">
-                <summary class="card-body"><strong>Cá nhân hóa câu hỏi</strong><span class="help-text d-block">Thêm CV, tin tuyển dụng hoặc chủ đề muốn ôn · Tùy chọn</span></summary>
+            <details class="card optional-section" id="personalization" open="@(Model.JobDescriptionId.HasValue || Model.Kind == InterviewKind.JobDescription || !string.IsNullOrWhiteSpace(Model.FocusSkills))">
+                <summary class="card-body"><strong>Cá nhân hóa câu hỏi</strong><span class="help-text d-block">Thêm tin tuyển dụng hoặc chủ đề muốn ôn · Tùy chọn</span></summary>
                 <div class="card-body pt-0">
                     <div class="row g-3">
-                        <div class="col-md-6"><label asp-for="CvProfileId" class="form-label">CV của bạn</label><select asp-for="CvProfileId" class="form-select" aria-describedby="personalizationHelp"><option value="">Không dùng CV</option>@foreach (var cv in Model.Cvs) { <option value="@cv.Id">@cv.FileName · @Ui.Time(cv.CreatedAt)</option> }</select></div>
-                        <div class="col-md-6"><label asp-for="JobDescriptionId" class="form-label">Tin tuyển dụng (JD)</label><select asp-for="JobDescriptionId" class="form-select" aria-describedby="personalizationHelp"><option value="">Không dùng JD</option>@foreach (var jd in Model.Jds) { <option value="@jd.Id">@jd.Title · @jd.Company</option> }</select></div>
+                        <div class="col-12"><label asp-for="JobDescriptionId" class="form-label">Tin tuyển dụng (JD)</label><select asp-for="JobDescriptionId" class="form-select" aria-describedby="personalizationHelp"><option value="">Không dùng JD</option>@foreach (var jd in Model.Jds) { <option value="@jd.Id">@jd.Title · @jd.Company</option> }</select></div>
                         <div class="col-12"><label asp-for="FocusSkills" class="form-label">Chủ đề muốn tập trung</label><input asp-for="FocusSkills" class="form-control" maxlength="500" placeholder="Ví dụ: kiểm thử API, SQL, giao tiếp nhóm…" /></div>
                     </div>
-                    <p id="personalizationHelp" class="help-text mt-3">Luyện dự án cần chọn CV; luyện theo tin tuyển dụng cần chọn JD.</p>
-                    <a href="/Profile" class="btn btn-secondary btn-sm">Quản lý CV và tin tuyển dụng →</a>
+                    <p id="personalizationHelp" class="help-text mt-3">Luyện theo tin tuyển dụng cần chọn JD.</p>
+                    <a href="/Profile" class="btn btn-secondary btn-sm">Quản lý tin tuyển dụng →</a>
                 </div>
             </details>
         </div>
@@ -53,8 +60,7 @@
                 <dt>Cách trả lời</dt><dd id="summaryMode">@Ui.Label(Model.Mode)</dd>
                 <dt>Số câu chính</dt><dd id="summaryCount">@Model.QuestionCount câu</dd>
             </dl>
-            <div class="consent-panel"><label class="form-check mb-0"><input asp-for="ConsentToAi" class="form-check-input" required /><span class="form-check-label">Tôi đồng ý gửi CV/JD đã chọn và câu trả lời tới @ActiveAi.Provider để tạo câu hỏi và chấm điểm.</span></label></div>
-            <button class="btn btn-primary w-100 mt-3" type="submit">Vào phòng phỏng vấn <span class="btn-arrow" aria-hidden="true">→</span></button>
+            <button class="btn btn-primary w-100 mt-3" type="submit" disabled="@aiBlocked" aria-describedby="@(Model.Ai.Access == AiAccess.Ready ? null : "aiNotice")">Vào phòng phỏng vấn <span class="btn-arrow" aria-hidden="true">→</span></button>
             <p class="help-text mt-3 mb-0">Vào phòng trước, rồi bấm bắt đầu khi bạn sẵn sàng.</p>
         </div></div>
         </aside>

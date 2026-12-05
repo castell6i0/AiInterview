@@ -13,7 +13,7 @@ public sealed class AjaxRedirectFilter(IUrlHelperFactory urls) : IResultFilter
         if (context.HttpContext.Request.Headers["X-Requested-With"] != "XMLHttpRequest"
             || !HttpMethods.IsPost(context.HttpContext.Request.Method)) return;
         var action = context.ActionDescriptor as ControllerActionDescriptor;
-        if (action?.ControllerName != "AiSettings" && !(action?.ControllerName == "Profile" && action.ActionName == "Upload")) return;
+        if ((action?.ControllerName, action?.ActionName) is not (("Profile", "Upload") or ("Practice", "Submit") or ("Interviews", "Cv"))) return;
         if (context.Result is RedirectToActionResult redirect)
         {
             var helper = urls.GetUrlHelper(context);

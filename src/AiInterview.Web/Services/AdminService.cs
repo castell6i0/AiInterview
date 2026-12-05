@@ -17,7 +17,7 @@ public sealed class AdminService(AppDbContext db, UserManager<ApplicationUser> u
     {
         var model = new AdminIndexVm
         {
-            UserCount = await db.Users.CountAsync(), SessionCount = await db.Sessions.CountAsync(), QuestionCount = await db.Questions.CountAsync(),
+            UserCount = await db.Users.CountAsync(), SessionCount = await db.Sessions.CountAsync(), QuestionCount = await db.Questions.CountAsync(x => x.ClassId == null),
             AiRequestCount = await db.AiRequestLogs.CountAsync(),
             ReportedInputTokens = await db.AiRequestLogs.SumAsync(l => (long?)l.InputTokens) ?? 0,
             ReportedOutputTokens = await db.AiRequestLogs.SumAsync(l => (long?)l.OutputTokens) ?? 0,
@@ -167,6 +167,8 @@ public sealed class AdminService(AppDbContext db, UserManager<ApplicationUser> u
                 return "Phải giữ ít nhất một quản trị viên đang hoạt động.";
         }
         var id = user.Id;
+        if (await db.WeakQuestions.AnyAsync(x => x.StudentId == id))
+            return "Không xóa được vì sinh viên đã có dữ liệu luyện tập. Hãy khóa tài khoản thay vì xóa.";
         if (await db.CvProfiles.AnyAsync(x => x.StudentId == id) || await db.JobDescriptions.AnyAsync(x => x.StudentId == id)
             || await db.Sessions.AnyAsync(x => x.StudentId == id) || await db.AiRequestLogs.AnyAsync(x => x.UserId == id)
             || await db.Classes.AnyAsync(x => x.LecturerId == id) || await db.ClassMembers.AnyAsync(x => x.StudentId == id) || await db.ClassBans.AnyAsync(x => x.StudentId == id)
@@ -220,7 +222,7 @@ public sealed class AdminService(AppDbContext db, UserManager<ApplicationUser> u
     {
         var position = await db.Positions.FindAsync(id) ?? throw new InvalidOperationException("Không tìm thấy vị trí.");
         var referenced = await db.Sessions.AnyAsync(s => s.PositionId == id) || await db.Assignments.AnyAsync(a => a.PositionId == id)
-            || await db.Questions.AnyAsync(q => q.PositionId == id);
+            || await db.Questions.AnyAsync(q => q.PositionId == id) || await db.WeakQuestions.AnyAsync(x => x.PositionId == id);
         if (referenced) position.IsActive = false; else db.Positions.Remove(position);
         await db.SaveChangesAsync();
         return referenced ? "Vị trí đang được sử dụng nên đã chuyển sang ngừng hoạt động để giữ dữ liệu lịch sử." : "Đã xóa vị trí chưa được sử dụng.";
@@ -229,7 +231,7 @@ public sealed class AdminService(AppDbContext db, UserManager<ApplicationUser> u
     public async Task<AdminQuestionsVm> QuestionsAsync(string? search, int? positionId, int page)
     {
         var term = search?.Trim() ?? "";
-        var query = db.Questions.AsNoTracking().AsQueryable();
+        var query = db.Questions.AsNoTracking().Where(q => q.ClassId == null);
         if (term.Length > 0) query = query.Where(q => q.Content.Contains(term) || q.CompanyType.Contains(term) || q.Tags.Any(t => t.Skill.Name.Contains(term)));
         if (positionId is > 0) query = query.Where(q => q.PositionId == positionId);
         var count = await query.CountAsync();
@@ -249,7 +251,7 @@ public sealed class AdminService(AppDbContext db, UserManager<ApplicationUser> u
         var model = new QuestionEditVm();
         if (id != 0)
         {
-            var question = await db.Questions.AsNoTracking().Include(q => q.Tags).ThenInclude(t => t.Skill).SingleOrDefaultAsync(q => q.Id == id);
+            var question = await db.Questions.AsNoTracking().Include(q => q.Tags).ThenInclude(t => t.Skill).SingleOrDefaultAsync(q => q.Id == id && q.ClassId == null);
             if (question is null) return null;
             model = new QuestionEditVm
             {
@@ -265,10 +267,11 @@ public sealed class AdminService(AppDbContext db, UserManager<ApplicationUser> u
     public async Task SaveQuestionAsync(QuestionEditVm model)
     {
         if (!await db.Positions.AnyAsync(p => p.Id == model.PositionId)) throw new InvalidOperationException("Vị trí không tồn tại.");
+        if (model.Kind == InterviewKind.Cv) throw new InvalidOperationException("Ngân hàng chung không dùng loại Theo CV.");
         var tags = (model.SkillTags ?? "").Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         if (tags.Length > 15 || tags.Any(t => t.Length > 80)) throw new InvalidOperationException("Tối đa 15 chủ đề, mỗi chủ đề tối đa 80 ký tự.");
         await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
-        var question = model.Id == 0 ? new QuestionBank() : await db.Questions.Include(q => q.Tags).SingleOrDefaultAsync(q => q.Id == model.Id)
+        var question = model.Id == 0 ? new QuestionBank() : await db.Questions.Include(q => q.Tags).SingleOrDefaultAsync(q => q.Id == model.Id && q.ClassId == null)
             ?? throw new InvalidOperationException("Không tìm thấy câu hỏi.");
         question.PositionId = model.PositionId; question.Content = model.Content.Trim(); question.Level = model.Level;
         question.Language = model.Language; question.Kind = model.Kind; question.CompanyType = model.CompanyType.Trim(); question.IsActive = model.IsActive;
@@ -286,7 +289,7 @@ public sealed class AdminService(AppDbContext db, UserManager<ApplicationUser> u
 
     public async Task DeleteQuestionAsync(int id)
     {
-        var question = await db.Questions.Include(q => q.Tags).SingleOrDefaultAsync(q => q.Id == id)
+        var question = await db.Questions.Include(q => q.Tags).SingleOrDefaultAsync(q => q.Id == id && q.ClassId == null)
             ?? throw new InvalidOperationException("Không tìm thấy câu hỏi.");
         db.QuestionSkillTags.RemoveRange(question.Tags);
         db.Questions.Remove(question);

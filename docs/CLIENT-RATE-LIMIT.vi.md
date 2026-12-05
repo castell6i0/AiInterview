@@ -29,7 +29,7 @@ Kiểm thử HTML/script chỉ chứng minh an toàn hiển thị. Nó không ch
 1. Dùng cấu hình test với giới hạn thấp, mở một buổi luyện và bấm nhận câu hỏi đến khi bị 429: thấy số giây, nút bật lại sau thời gian chờ, không tự phát sinh thêm lượt AI.
 2. Trong lúc viết câu trả lời, gây 429 ở Draft rồi tiếp tục gõ: văn bản giữ nguyên, chỉ một lần lưu mới được gửi sau thời gian chờ.
 3. Chọn một PDF/DOCX hợp lệ, gây 429 ở Upload: tên file vẫn còn; hết thời gian bấm lại được.
-4. Nhập model và key thử, gây 429 ở Cài đặt AI: model/key không bị reset trong tab; thử lại sau countdown.
+4. Viết câu trả lời ở Luyện điểm yếu, gây 429 khi nộp bài: câu trả lời không bị reset trong tab; thử lại sau countdown.
 5. Tắt JavaScript: form vẫn dùng luồng POST/redirect thông thường; server tiếp tục chặn và hiện trang 429.
 
 Chưa ghi nhận kiểm tra thủ công bằng trình duyệt người dùng trong đợt này; các kết quả đạt phía trên là kiểm thử tự động.

@@ -4,10 +4,11 @@ public static class Roles { public const string Student = "Student", Lecturer = 
 public enum InterviewLevel { Intern, Fresher }
 public enum InterviewLanguage { Vietnamese, English }
 public enum InterviewMode { Text, Voice }
-public enum InterviewKind { Technical, Behavioral, Project, JobDescription, Mixed, Coding }
+public enum InterviewKind { Technical, Behavioral, Project, JobDescription, Mixed, Coding, Cv }
 public enum InterviewPersona { Friendly, Strict, Challenger }
 public enum SessionStatus { Created, InProgress, AwaitingQuestion, ReadyForEvaluation, Completed }
 public enum TurnStatus { Pending, Answered, Skipped }
+public enum WeakQuestionStatus { Practicing, Mastered }
 
 public class StudentProfile
 {
@@ -73,6 +74,7 @@ public class InterviewSession
     public string CvSnapshot { get; set; } = "";
     public string JdSnapshot { get; set; } = "";
     public string? SkillGapSnapshotJson { get; set; }
+    public bool UsesCvItems { get; set; }
     public string FocusSkills { get; set; } = "";
     public string AiProvider { get; set; } = "Gemini";
     public int RubricVersionId { get; set; }
@@ -108,6 +110,7 @@ public class InterviewTurn
     public string SkillTags { get; set; } = "";
     public bool IsCoding { get; set; }
     public string? CodeLanguage { get; set; }
+    public string? CvEvidence { get; set; }
     public string? Answer { get; set; }
     public string? DraftAnswer { get; set; }
     public TurnStatus Status { get; set; }
@@ -203,6 +206,9 @@ public class QuestionBank
     public InterviewKind Kind { get; set; }
     public string CompanyType { get; set; } = "Product";
     public bool IsActive { get; set; } = true;
+    public int? ClassId { get; set; }
+    public Classroom? Class { get; set; }
+    public string? SuggestedAnswer { get; set; }
     public List<QuestionSkillTag> Tags { get; set; } = [];
 }
 public class QuestionSkillTag
@@ -211,6 +217,51 @@ public class QuestionSkillTag
     public QuestionBank Question { get; set; } = null!;
     public int SkillTagId { get; set; }
     public SkillTag Skill { get; set; } = null!;
+}
+public class WeakQuestion
+{
+    public int Id { get; set; }
+    public string StudentId { get; set; } = "";
+    public Guid? SourceTurnId { get; set; }
+    public InterviewTurn? SourceTurn { get; set; }
+    public int? QuestionBankId { get; set; }
+    public QuestionBank? QuestionBank { get; set; }
+    public int PositionId { get; set; }
+    public Position Position { get; set; } = null!;
+    public InterviewLevel Level { get; set; }
+    public InterviewLanguage Language { get; set; }
+    public InterviewKind Kind { get; set; }
+    public int RubricVersionId { get; set; }
+    public RubricVersion RubricVersion { get; set; } = null!;
+    public string Question { get; set; } = "";
+    public string? VariantQuestion { get; set; }
+    public string SkillTags { get; set; } = "";
+    public bool IsCoding { get; set; }
+    public string? CodeLanguage { get; set; }
+    public decimal? FirstScore { get; set; }
+    public decimal? LastScore { get; set; }
+    public int AttemptCount { get; set; }
+    public WeakQuestionStatus Status { get; set; }
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset? MasteredAt { get; set; }
+    public string? DraftAnswer { get; set; }
+    public DateTimeOffset? BusyUntil { get; set; }
+    public Guid? OperationId { get; set; }
+    public byte[] RowVersion { get; set; } = [];
+    public List<PracticeAttempt> Attempts { get; set; } = [];
+}
+public class PracticeAttempt
+{
+    public int Id { get; set; }
+    public int WeakQuestionId { get; set; }
+    public WeakQuestion WeakQuestion { get; set; } = null!;
+    public int AttemptNumber { get; set; }
+    public string? VariantQuestion { get; set; }
+    public string Answer { get; set; } = "";
+    public decimal OverallScore { get; set; }
+    public string ResultJson { get; set; } = "{}";
+    public string Model { get; set; } = "";
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
 public class Classroom
 {

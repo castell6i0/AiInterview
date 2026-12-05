@@ -12,7 +12,7 @@ public static class ClassroomUi
         InterviewLevel.Intern => "Thực tập sinh", InterviewLevel.Fresher => "Mới tốt nghiệp",
         InterviewLanguage.Vietnamese => "Tiếng Việt", InterviewLanguage.English => "Tiếng Anh",
         InterviewKind.Technical => "Kỹ thuật", InterviewKind.Behavioral => "Hành vi / HR", InterviewKind.Project => "Dự án trong CV",
-        InterviewKind.JobDescription => "Bám theo JD", InterviewKind.Mixed => "Tổng hợp", InterviewKind.Coding => "Câu hỏi code",
+        InterviewKind.JobDescription => "Bám theo JD", InterviewKind.Mixed => "Tổng hợp", InterviewKind.Coding => "Câu hỏi code", InterviewKind.Cv => "Theo CV",
         SessionStatus.Created => "Chưa bắt đầu", SessionStatus.InProgress => "Đang phỏng vấn", SessionStatus.AwaitingQuestion => "Đang chờ câu hỏi",
         SessionStatus.ReadyForEvaluation => "Chờ chấm điểm", SessionStatus.Completed => "Đã chấm điểm",
         _ => value.ToString()

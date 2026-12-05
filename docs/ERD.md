@@ -1,8 +1,18 @@
 # Mô hình dữ liệu đang triển khai
 
-Tài liệu phản ánh entity và cấu hình hiện tại trong `Models.cs`, `ApplicationUser.cs`, `UserAiSettings.cs`, `AppDbContext.cs` cùng năm migration tới **`20261013105437_AddPersonalAiSettings`**. Tên trong sơ đồ là **tên bảng SQL** từ `DbSet`; `Sessions` là `InterviewSession`, `Turns` là `InterviewTurn`, `Questions` là `QuestionBank`, `Classes` là `Classroom`.
+Tài liệu phản ánh entity và cấu hình hiện tại trong `Models.cs`, `ApplicationUser.cs`, `UserAiSettings.cs`, `AppDbContext.cs` cùng tám migration tới **`20261204030242_AddWeakPracticeCvAndClassBank`**. Tên trong sơ đồ là **tên bảng SQL** từ `DbSet`; `Sessions` là `InterviewSession`, `Turns` là `InterviewTurn`, `Questions` là `QuestionBank`, `Classes` là `Classroom`.
 
-Bộ StarUML/PDF/SQL `InterviewLab-UseCase-ERD-SQL.zip` bàn giao trước tính năng key cá nhân là ảnh chụp phiên bản trước, chưa có `UserAiSettings`. Với bản hiện tại, dùng migrations trong source để tạo/cập nhật database hoặc xuất SQL mới.
+Bộ StarUML/PDF/SQL `InterviewLab-UseCase-ERD-SQL.zip` bàn giao trước là ảnh chụp phiên bản cũ. Với bản hiện tại, dùng migrations trong source để tạo/cập nhật database hoặc xuất SQL mới.
+
+**Cập nhật 04/12/2026** (migration `20261204030242_AddWeakPracticeCvAndClassBank`):
+
+- Bảng mới `WeakQuestions` (câu cần luyện của sinh viên) và `PracticeAttempts` (từng lần luyện lại). Migration `AddPracticeVariant` thêm `VariantQuestion` cho cả hai bảng.
+- `AspNetUsers` thêm `AiConsentProvider`, `AiConsentAt`: nhà cung cấp AI người dùng đã đồng ý và thời điểm đồng ý.
+- `Sessions` thêm `UsesCvItems` (buổi phỏng vấn theo CV hỏi theo từng mục CV); `Turns` thêm `CvEvidence` (mục CV mà câu hỏi dựa vào, chỉ chủ buổi thấy).
+- Enum `InterviewKind` có thêm giá trị `Cv = 6` ("Theo CV").
+- `Positions` có thêm một dòng ẩn tên "Theo CV" (`IsActive = 0`), server tự tạo lần đầu có sinh viên tạo buổi CV không thuộc bài tập (05/12/2026). Không đổi cấu trúc bảng; trang luyện thường và trang giao bài chỉ liệt kê vị trí đang mở nên không thấy dòng này.
+- `Questions` thêm `ClassId` (khóa ngoại nullable tới `Classes`) và `SuggestedAnswer`. **Hai cột này có trong DB nhưng ứng dụng chưa dùng**: mọi câu hỏi hiện là ngân hàng chung, `ClassId` luôn `NULL`.
+- `UserAiSettings` vẫn còn trong DB nhưng ứng dụng không đọc hay ghi nữa (người dùng không nhập key trên web).
 
 Các trường mô tả dưới đây là trường chính để đọc sơ đồ, không thay thế migration đầy đủ. Identity có thêm bảng claim, token, external login và role claim theo chuẩn ASP.NET Core Identity.
 
@@ -11,7 +21,7 @@ Các trường mô tả dưới đây là trường chính để đọc sơ đ�
 ```mermaid
 erDiagram
     AspNetUsers ||--o| StudentProfiles : profile
-    AspNetUsers ||--o| UserAiSettings : personal_ai
+    AspNetUsers ||--o| UserAiSettings : unused_legacy
     AspNetUsers ||--o{ CvProfiles : owns
     AspNetUsers ||--o{ JobDescriptions : owns
     AspNetUsers ||--o{ Sessions : practices
@@ -39,6 +49,8 @@ erDiagram
         datetimeoffset LockoutEnd
         bool EmailConfirmationRequired
         datetimeoffset ConfirmationEmailRequestedAt
+        string AiConsentProvider
+        datetimeoffset AiConsentAt
     }
     UserAiSettings {
         string UserId PK,FK
@@ -106,8 +118,12 @@ erDiagram
         string CvSnapshot
         string JdSnapshot
         string SkillGapSnapshotJson
+        bool UsesCvItems
         string FocusSkills
         string AiProvider
+        int Level
+        int Language
+        int Kind
         int PlannedQuestionCount
         int Status
         bool EndedEarly
@@ -130,6 +146,7 @@ erDiagram
         string SpeechEventsJson
         bool IsCoding
         string CodeLanguage
+        string CvEvidence
         int Status
         bool Starred
         bool NeedsPractice
@@ -179,6 +196,8 @@ erDiagram
         string UserId FK
         guid SessionId FK
         string Provider
+        string KeySource
+        datetimeoffset DispatchedAt
         string Model
         string Operation
         string Status
@@ -191,7 +210,61 @@ erDiagram
     }
 ```
 
-`Sessions` còn lưu enum cấp độ, ngôn ngữ, hình thức, loại phỏng vấn, persona và các thời điểm tạo/bắt đầu/kết thúc. `Turns` lưu thời điểm hiển thị câu hỏi/bắt đầu trả lời/nộp. Những thời điểm tính từ browser có thể vắng mặt nếu không có telemetry hợp lệ. Trường có kiểu không-null trong sơ đồ vẫn có thể nullable trong schema; xem bảng nullable quan trọng phía dưới hoặc migration để xác nhận.
+`Sessions` còn lưu enum hình thức, persona và các thời điểm tạo/bắt đầu/kết thúc. `Kind` là `InterviewKind`: `Technical = 0`, `Behavioral = 1`, `Project = 2`, `JobDescription = 3`, `Mixed = 4`, `Coding = 5`, `Cv = 6`. Trang tạo buổi thường không nhận `Project` và `Cv`; buổi theo CV tạo ở `/Interviews/Cv`. Buổi `Project` cũ vẫn đọc được. `Turns` lưu thời điểm hiển thị câu hỏi/bắt đầu trả lời/nộp. Những thời điểm tính từ browser có thể vắng mặt nếu không có telemetry hợp lệ. Trường có kiểu không-null trong sơ đồ vẫn có thể nullable trong schema; xem bảng nullable quan trọng phía dưới hoặc migration để xác nhận.
+
+## Luyện điểm yếu
+
+```mermaid
+erDiagram
+    AspNetUsers ||--o{ WeakQuestions : practices
+    Turns |o--o| WeakQuestions : source_turn
+    Questions |o--o{ WeakQuestions : unused_bank_source
+    Positions ||--o{ WeakQuestions : context
+    RubricVersions ||--o{ WeakQuestions : context
+    WeakQuestions ||--o{ PracticeAttempts : attempts
+
+    WeakQuestions {
+        int Id PK
+        string StudentId FK
+        guid SourceTurnId FK,UK
+        int QuestionBankId FK
+        int PositionId FK
+        int Level
+        int Language
+        int Kind
+        int RubricVersionId FK
+        string Question
+        string VariantQuestion
+        string SkillTags
+        bool IsCoding
+        string CodeLanguage
+        decimal FirstScore
+        decimal LastScore
+        int AttemptCount
+        int Status
+        datetimeoffset CreatedAt
+        datetimeoffset MasteredAt
+        string DraftAnswer
+        guid OperationId
+        datetimeoffset BusyUntil
+        rowversion RowVersion
+    }
+    PracticeAttempts {
+        int Id PK
+        int WeakQuestionId FK
+        int AttemptNumber
+        string VariantQuestion
+        string Answer
+        decimal OverallScore
+        string ResultJson
+        string Model
+        datetimeoffset CreatedAt
+    }
+```
+
+Câu dưới 5 điểm tự thành một dòng `WeakQuestions` sau khi chấm; câu từ 5 điểm vào khi sinh viên tick "Cần luyện thêm". Mỗi lượt chỉ có tối đa một dòng (`SourceTurnId` unique khi khác `NULL`). `Status`: `Practicing = 0`, `Mastered = 1`. Đạt từ 7 ở câu gốc thì AI ra câu tương tự, lưu vào `VariantQuestion`; đạt từ 7 ở câu tương tự mới là `Mastered`, dưới 7 thì xóa `VariantQuestion` để quay về câu gốc. `PracticeAttempts.VariantQuestion` ghi câu tương tự đã trả lời (`NULL` là câu gốc). Bối cảnh (vị trí, cấp độ, ngôn ngữ, loại, rubric) được chụp từ buổi gốc. `QuestionBankId` dành cho câu lấy từ ngân hàng nhưng **chưa dùng**; check constraint chỉ cho một trong hai nguồn. Luyện lại chỉ ghi `PracticeAttempts` và cập nhật `WeakQuestions`, không sửa `TurnEvaluations` hay `Evaluations` của buổi gốc.
+
+**Tiến bộ không có bảng riêng.** Phần so sánh được tính khi đọc từ `Sessions`, `Evaluations`, `TurnEvaluations`, `TurnScores` và `WeakQuestions`: buổi hoàn chỉnh (`Completed`, có `Evaluation`, `IsProvisional = 0`, `CompletionRate = 100`) so với buổi hoàn chỉnh liền trước của cùng sinh viên, cùng `PositionId`, `Level`, `Language`, `Kind`, `RubricVersionId`, theo `EndedAt` (không có thì `CreatedAt`), trùng thì theo `Id`.
 
 ## Ngân hàng câu hỏi, lớp và bài tập
 
@@ -200,11 +273,13 @@ erDiagram
     AspNetUsers ||--o{ AspNetUserRoles : has_roles
     AspNetRoles ||--o{ AspNetUserRoles : assigns
     Positions ||--o{ Questions : groups
+    Classes |o--o{ Questions : unused_class_id
     Questions ||--o{ QuestionSkillTags : tagged
     SkillTags ||--o{ QuestionSkillTags : describes
     AspNetUsers ||--o{ Classes : teaches
     Classes ||--o{ ClassMembers : contains
     AspNetUsers ||--o{ ClassMembers : joins
+    Classes ||--o{ ClassBans : blocks_rejoin
     Classes ||--o{ Assignments : gives
     Positions ||--o{ Assignments : targets
     RubricVersions ||--o{ Assignments : freezes_rubric
@@ -224,6 +299,8 @@ erDiagram
         int Kind
         string CompanyType
         bool IsActive
+        int ClassId FK
+        string SuggestedAnswer
     }
     SkillTags {
         int Id PK
@@ -245,6 +322,11 @@ erDiagram
         int ClassId PK,FK
         string StudentId PK,FK
         datetimeoffset JoinedAt
+    }
+    ClassBans {
+        int ClassId PK,FK
+        string StudentId PK
+        datetimeoffset BannedAt
     }
     Assignments {
         int Id PK
@@ -290,22 +372,25 @@ erDiagram
 | CV/JD được chụp vào `CvSnapshot`, `JdSnapshot` | Nội dung dùng để phỏng vấn không thay đổi theo tài liệu về sau |
 | `SkillGapSnapshotJson` nullable trong `Sessions` | Chỉ chụp kết quả so sánh JD khi CV đang chọn trùng `ComparedCvId`; AI đặt câu hỏi nhận bản chụp này, không dùng skill gap của một CV khác |
 | `AiRequestLog.SessionId` tùy chọn | Phân tích CV hoặc skill gap cũng dùng AI nhưng không thuộc buổi phỏng vấn |
-| `UserAiSettings` là quan hệ một-một tùy chọn với tài khoản | Hai key được bảo vệ riêng theo user/nhà cung cấp bằng Data Protection; `UsePersonalSettings` chọn nguồn cấu hình, `Provider` chọn Gemini/OpenAI. Không có bản ghi hoặc tắt lựa chọn cá nhân thì dùng cấu hình hệ thống |
-| `UserAiSettings.RowVersion` | Ngăn ghi đè thay đổi đồng thời ở nhiều tab; xóa key đang chọn giữ chế độ cá nhân, không tự dùng key hệ thống |
+| Giữ bảng `UserAiSettings` dù không dùng | Bản trước lưu key cá nhân đã mã hóa ở đây. Ứng dụng nay chỉ dùng key chung trong cấu hình máy chủ; bảng được giữ để không xóa dữ liệu khi nâng cấp |
+| Đồng ý AI lưu trên `AspNetUsers` | Một tài khoản đồng ý một lần cho nhà cung cấp đang dùng; đổi nhà cung cấp thì `AiConsentProvider` không khớp và ứng dụng hỏi lại |
+| `WeakQuestions` chụp lại câu hỏi và bối cảnh | Danh sách luyện không đổi khi câu hỏi hay vị trí gốc thay đổi |
+| `PracticeAttempts` tách khỏi `TurnEvaluations` | Điểm luyện lại không làm đổi điểm buổi, báo cáo hay phần tiến bộ |
+| Tiến bộ tính khi đọc, không lưu | Không có dữ liệu thừa phải đồng bộ; cùng công thức với biểu đồ radar của báo cáo |
 | Không xóa dây chuyền bản ghi nghiệp vụ | Giữ bằng chứng học tập và tránh multiple cascade paths của SQL Server; dịch vụ kiểm tra liên kết trước khi xóa |
 | `AssignmentSubmission.SessionId` unique | Một buổi chỉ nộp một lần cho một bài; lần luyện lại là một session mới |
 
 ## Ràng buộc quan trọng
 
-- `StudentProfiles.UserId`, `UserAiSettings.UserId`, `TurnEvaluations.TurnId`, `Evaluations.SessionId`, `DeliveryMetrics.TurnId` vừa là khóa chính vừa là khóa ngoại cho quan hệ một-một.
-- Unique: tên vị trí, tên skill, tên rubric, một rubric đang active; `(RubricVersionId, Code)`; `(SessionId, SequenceNumber)`; `(TurnId, RubricCriterionId)`; mã lớp; `(AssignmentId, StudentId, AttemptNumber)`.
+- `StudentProfiles.UserId`, `UserAiSettings.UserId` (không dùng), `TurnEvaluations.TurnId`, `Evaluations.SessionId`, `DeliveryMetrics.TurnId` vừa là khóa chính vừa là khóa ngoại cho quan hệ một-một.
+- Unique: tên vị trí, tên skill, tên rubric, một rubric đang active; `(RubricVersionId, Code)`; `(SessionId, SequenceNumber)`; `(TurnId, RubricCriterionId)`; mã lớp; `(AssignmentId, StudentId, AttemptNumber)`; `WeakQuestions.SourceTurnId` khi khác `NULL`; `(StudentId, QuestionBankId)` khi khác `NULL`; `(WeakQuestionId, AttemptNumber)`.
 - Khóa chính ghép: `ClassMembers(ClassId, StudentId)` và `QuestionSkillTags(QuestionBankId, SkillTagId)`.
-- Check constraint: câu chính/bài tập 5–10; follow-up depth 0–2; thứ tự câu dương; điểm 0–10; readiness 0–100; completion 0–100; trọng số và delivery không âm.
-- `RowVersion`, `OperationId`, `BusyUntil` hỗ trợ kiểm soát thao tác đồng thời. Các quy tắc chủ sở hữu, đúng cấu hình bài nộp, quyền giảng viên và tính đầy đủ của JSON được kiểm tra tại service/server, không chỉ dựa vào UI.
+- Check constraint: câu chính/bài tập 5–10; follow-up depth 0–2; thứ tự câu dương; điểm 0–10 (cả `FirstScore`, `LastScore`, `PracticeAttempts.OverallScore`); readiness 0–100; completion 0–100; trọng số, delivery và `AttemptCount` không âm; số lần luyện dương; `WeakQuestions` có đúng một nguồn (`SourceTurnId` hoặc `QuestionBankId`).
+- `RowVersion`, `OperationId`, `BusyUntil` (ở `Sessions` và `WeakQuestions`) hỗ trợ kiểm soát thao tác đồng thời. Các quy tắc chủ sở hữu, đúng cấu hình bài nộp, quyền giảng viên và tính đầy đủ của JSON được kiểm tra tại service/server, không chỉ dựa vào UI.
 - Các khóa ngoại nghiệp vụ có `DeleteBehavior.NoAction`; xóa trực tiếp bản ghi được tham chiếu sẽ bị SQL Server từ chối.
-- `UserAiSettings.UserId` dùng `ON DELETE CASCADE`: khi một tài khoản đủ điều kiện được xóa, metadata/key cá nhân cũng được xóa. Các ràng buộc lịch sử học tập khác vẫn được giữ.
-- `CK_UserAiSettings_Provider` chỉ nhận `Gemini` hoặc `OpenAI`; mỗi model dài tối đa 100 ký tự. Hai cột `Protected...ApiKey` nullable lưu chuỗi đã mã hóa, không phải API key nguyên văn. Sao lưu SQL phải đi cùng Data Protection key ring để có thể khôi phục key; xem [AI-SETTINGS.vi.md](AI-SETTINGS.vi.md).
+- `UserAiSettings.UserId` dùng `ON DELETE CASCADE`; bảng còn `CK_UserAiSettings_Provider` và hai cột `Protected...ApiKey` của bản cũ nhưng không được dùng. Xem [AI-SETTINGS.vi.md](AI-SETTINGS.vi.md).
+- Tài khoản sinh viên đã có `WeakQuestions` không xóa được, chỉ khóa được, để giữ lịch sử luyện tập.
 
-Nullable đáng chú ý: CV/JD được chọn trong session, `ComparedCvId`, root/parent turn, answer/draft/code language, các thời điểm chưa xảy ra, analysis JSON chưa gọi AI, token/chi phí chưa biết, và số đo giọng nói chưa thu thập. `null` nghĩa là chưa có/không đủ dữ liệu, không tương đương số 0.
+Nullable đáng chú ý: CV/JD được chọn trong session, `ComparedCvId`, root/parent turn, answer/draft/code language, `CvEvidence`, `AiConsentProvider`, `FirstScore`/`LastScore`/`MasteredAt` của câu chưa luyện, các thời điểm chưa xảy ra, analysis JSON chưa gọi AI, token/chi phí chưa biết, và số đo giọng nói chưa thu thập. `null` nghĩa là chưa có/không đủ dữ liệu, không tương đương số 0.
 
-Phân quyền không được thể hiện đầy đủ bằng sơ đồ: sinh viên xem dữ liệu mình; giảng viên xem sinh viên thuộc lớp mình sau khi sinh viên đồng ý tham gia; admin quản lý hệ thống. SQL lưu timestamp bằng `datetimeoffset`; giao diện lớp/lịch sử hiển thị UTC+7.
+Phân quyền không được thể hiện đầy đủ bằng sơ đồ: sinh viên xem dữ liệu mình; giảng viên xem sinh viên đang thuộc lớp mình sau khi sinh viên đồng ý tham gia, gồm tiến bộ và số liệu luyện điểm yếu nhưng không gồm nội dung `PracticeAttempts` hay `CvEvidence`; sinh viên đã bị mời khỏi lớp thì giảng viên chỉ còn xem báo cáo bài đã nộp, không có phần tiến bộ; admin quản lý hệ thống. SQL lưu timestamp bằng `datetimeoffset`; giao diện lớp/lịch sử hiển thị UTC+7.

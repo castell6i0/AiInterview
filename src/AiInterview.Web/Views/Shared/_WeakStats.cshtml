@@ -1,0 +1,8 @@
+@model WeakStats
+<h2 class="h4">@(ViewData["Own"] is true ? "Luyện điểm yếu của bạn" : "Luyện điểm yếu của sinh viên")</h2>
+<dl class="kpi-grid mb-2">
+    <div class="kpi"><dt>Đang luyện</dt><dd><span class="kpi-value">@Model.Practicing</span><span class="kpi-unit">/ @Model.Total câu</span></dd></div>
+    <div class="kpi"><dt>Đã vững</dt><dd><span class="kpi-value">@Model.Mastered</span><span class="kpi-unit">câu</span></dd></div>
+    <div class="kpi"><dt>Số lần luyện</dt><dd><span class="kpi-value">@Model.Attempts</span><span class="kpi-unit">lần</span></dd></div>
+</dl>
+<p class="help-text mb-0">Luyện lại chỉ đổi phần này, không đổi điểm các buổi.</p>

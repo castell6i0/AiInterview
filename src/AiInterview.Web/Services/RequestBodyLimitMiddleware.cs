@@ -10,9 +10,9 @@ public sealed class RequestBodyLimitsOptions
     public Dictionary<string, int> Endpoints { get; set; } = new()
     {
         ["Interviews.Stream"] = 8192, ["Interviews.Answer"] = 131072, ["Interviews.Draft"] = 131072,
-        ["Interviews.Create"] = 65536, ["Dashboard.PracticeWeak"] = 65536, ["Profile.Save"] = 32768,
+        ["Interviews.Create"] = 65536, ["Interviews.Cv"] = 8192, ["Profile.Save"] = 32768,
         ["Profile.CreateJd"] = 131072, ["Classes.Join"] = 8192, ["Interviews.Mark"] = 8192,
-        ["AiSettings.Save"] = 16384
+        ["Practice.Submit"] = 262144, ["AiConsent.Index"] = 8192
     };
     public int Limit(string? controller, string? action) => controller == "Profile" && action == "Upload" ? UploadBytes
         : Endpoints.GetValueOrDefault($"{controller}.{action}", DefaultBytes);
@@ -47,5 +47,6 @@ public sealed class RequestBodyLimitMiddleware(RequestDelegate next, IOptions<Re
         await next(context);
     }
     private static Task Reject(HttpContext context) => SafeHttpError.WriteAsync(context, 413, "request_too_large",
-        "Nội dung gửi lên quá lớn. Hãy rút ngắn nội dung hoặc chọn tệp nhỏ hơn.", ct: context.RequestAborted);
+        context.GetEndpoint()?.Metadata.GetMetadata<ControllerActionDescriptor>()?.ControllerName == "Practice" ? "Nội dung quá lớn. Câu trả lời tối đa 20.000 ký tự."
+            : "Nội dung gửi lên quá lớn. Hãy rút ngắn nội dung hoặc chọn tệp nhỏ hơn.", ct: context.RequestAborted);
 }

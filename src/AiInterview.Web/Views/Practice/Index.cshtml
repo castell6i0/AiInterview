@@ -1,0 +1,47 @@
+@model PracticeIndexModel
+@{ ViewData["Title"] = "Luyện điểm yếu"; var topics = TempData["PracticeTopics"] as string; }
+@if (TempData["PracticeMessage"] is string message) { <div class="alert alert-info support-action-row" role="status"><span>@message</span>@if (topics is not null) { <a asp-controller="Interviews" asp-action="Create" asp-route-focusSkills="@topics" class="btn btn-secondary btn-sm">Tạo buổi tập trung các chủ đề này</a> }</div> }
+@if (Model.PracticingCount + Model.MasteredCount == 0)
+{
+    <div class="page-heading"><div><h1>Luyện điểm yếu</h1></div></div>
+    <section class="empty-state"><div class="empty-symbol" aria-hidden="true"><svg class="icon"><use href="#i-weak" /></svg></div><h2>Chưa có câu cần luyện</h2><p>Câu dưới 5 điểm trong buổi phỏng vấn sẽ tự vào đây sau khi chấm. Bạn cũng có thể thêm câu ở Timeline của buổi.</p><a asp-controller="Interviews" asp-action="Create" class="btn btn-primary">Tạo buổi luyện</a></section>
+    return;
+}
+<div class="page-heading">
+    <div><h1>Luyện điểm yếu</h1><p>@Model.PracticingCount câu đang luyện · @Model.MasteredCount câu đã vững · @Model.AttemptCount lần luyện</p></div>
+    @if (Model.NextId is int next) { <a asp-action="Question" asp-route-id="@next" class="btn btn-primary">Luyện câu tiếp theo</a> }
+    else { <a asp-controller="Interviews" asp-action="Create" class="btn btn-primary">Tạo buổi luyện</a> }
+</div>
+<partial name="_AiNotice" model="Model.Ai" />
+<p class="help-text mt-0 mb-4">Câu dưới 5 điểm tự vào đây sau khi chấm. Đạt từ 7 điểm ở câu gốc thì AI ra một câu tương tự cùng chủ đề; đạt từ 7 ở câu đó mới chuyển sang Đã vững.</p>
+<section aria-labelledby="practicingHeading">
+    <div class="section-head"><h2 class="h4 mb-0" id="practicingHeading">Đang luyện</h2>@if (Model.PracticingCount > 0) { <span class="small text-muted">@Model.PracticingCount câu · Trang @Model.Page / @Model.PageCount</span> }</div>
+    @if (Model.PracticingCount == 0) { <p class="chart-empty">Không còn câu nào đang luyện. Câu luyện lại dưới 7 điểm sẽ quay về đây.</p> }
+    else
+    {
+        <ul class="session-list practice-list">@foreach (var row in Model.Practicing) { <partial name="_PracticeRow" model="row" /> }</ul>
+        <p class="help-text">Vạch đứng là mốc 7 điểm. Chấm rỗng là lần đầu, chấm đặc là lần gần nhất.</p>
+        @if (Model.PageCount > 1)
+        {
+            <nav class="d-flex justify-content-between my-3" aria-label="Phân trang câu đang luyện">
+                @if (Model.Page > 1) { <a asp-action="Index" asp-route-page="@(Model.Page - 1)" asp-route-masteredPage="@Model.MasteredPage" class="btn btn-secondary">← Trang trước</a> } else { <span></span> }
+                @if (Model.Page < Model.PageCount) { <a asp-action="Index" asp-route-page="@(Model.Page + 1)" asp-route-masteredPage="@Model.MasteredPage" class="btn btn-secondary">Trang sau →</a> }
+            </nav>
+        }
+    }
+</section>
+@if (Model.MasteredCount > 0)
+{
+    <details class="practice-more mt-4" id="mastered" open="@(Model.PracticingCount == 0 || Model.MasteredPage > 1)">
+        <summary><strong>Đã vững (@Model.MasteredCount)</strong></summary>
+        <ul class="session-list practice-list">@foreach (var row in Model.Mastered) { <partial name="_PracticeRow" model="row" /> }</ul>
+        @if (Model.MasteredPageCount > 1)
+        {
+            <nav class="d-flex justify-content-between align-items-center my-3" aria-label="Phân trang câu đã vững">
+                @if (Model.MasteredPage > 1) { <a asp-action="Index" asp-route-page="@Model.Page" asp-route-masteredPage="@(Model.MasteredPage - 1)" asp-fragment="mastered" class="btn btn-secondary">← Trang trước</a> } else { <span></span> }
+                <span class="small text-muted">Trang @Model.MasteredPage / @Model.MasteredPageCount</span>
+                @if (Model.MasteredPage < Model.MasteredPageCount) { <a asp-action="Index" asp-route-page="@Model.Page" asp-route-masteredPage="@(Model.MasteredPage + 1)" asp-fragment="mastered" class="btn btn-secondary">Trang sau →</a> } else { <span></span> }
+            </nav>
+        }
+    </details>
+}
