@@ -11,9 +11,10 @@
     var reported = turn?.Session.Status == SessionStatus.Completed;
     var scores = string.Join(" · ", new[] { q.FirstScore is decimal f ? $"Lần đầu {f:0.00}" : null, q.LastScore is decimal l ? $"Gần nhất {l:0.00}" : null, $"{q.AttemptCount} lần luyện" }.Where(x => x is not null));
 }
-<a asp-action="Index" class="btn btn-secondary btn-back"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-back" /></svg>Luyện điểm yếu</a>
+<a asp-action="Index" asp-route-mode="@(Model.Round is null ? null : "session")" class="btn btn-secondary btn-back"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-back" /></svg>Luyện điểm yếu</a>
 <div class="page-heading"><div><h1>Luyện lại câu hỏi</h1><p><span class="pill @(mastered ? "pill-ok" : "pill-warn")">@(mastered ? "Đã vững" : "Đang luyện")</span> @scores</p></div></div>
 <partial name="_AiNotice" model="Model.Ai" />
+@if (Model.Round is { } round) { <p class="help-text mt-0">Buổi luyện điểm yếu · Câu @round.Number/@round.Count · Đã chấm @round.Done/@round.Count câu</p> }
 @if (Model.TopicQuery is not null) { <p class="help-text mt-0">Đang luyện theo chủ đề: <strong>@string.Join(", ", Model.Topics)</strong> · <a asp-action="Question" asp-route-id="@q.Id">Luyện mọi chủ đề</a></p> }
 <div class="setup-layout">
     <div class="setup-main">
@@ -36,10 +37,11 @@
                     : onVariant ? "Đạt mốc 7 ở câu tương tự. Câu đã chuyển sang Đã vững." : wasMastered ? "Vẫn giữ mốc 7." : "Đạt mốc 7 ở câu gốc. Trả lời thêm một câu tương tự cùng chủ đề để xác nhận Đã vững.")</p>
                 <partial name="_PracticeResult" model="current" />
                 <div class="support-action-row mt-4">
-                    @if (q.VariantQuestion is not null) { <a asp-action="Question" asp-route-id="@q.Id" asp-route-topics="@Model.TopicQuery" class="btn btn-primary">Trả lời câu tương tự</a> }
-                    @if (Model.NextId is int next) { <a asp-action="Question" asp-route-id="@next" asp-route-topics="@Model.TopicQuery" class="btn @(q.VariantQuestion is null ? "btn-primary" : "btn-secondary")">Luyện câu tiếp theo</a> }
+                    @if (q.VariantQuestion is not null) { <a asp-action="Question" asp-route-id="@q.Id" asp-route-topics="@Model.TopicQuery" asp-route-round="@Model.Round?.Id" class="btn btn-primary">Trả lời câu tương tự</a> }
+                    @if (Model.NextId is int next) { <a asp-action="Question" asp-route-id="@next" asp-route-topics="@Model.TopicQuery" asp-route-round="@Model.Round?.Id" class="btn @(q.VariantQuestion is null ? "btn-primary" : "btn-secondary")">@(Model.Round is null ? "Luyện câu tiếp theo" : "Câu tiếp theo trong buổi luyện")</a> }
+                    else if (Model.Round is { } finished) { <a asp-controller="Interviews" asp-action="Compare" asp-route-id="@finished.SessionId" asp-route-round="@finished.Id" class="btn @(q.VariantQuestion is null ? "btn-primary" : "btn-secondary")">Xem kết quả buổi luyện</a> }
                     else { <a asp-action="Index" class="btn @(q.VariantQuestion is null ? "btn-primary" : "btn-secondary")">Về danh sách luyện</a> }
-                    @if (q.VariantQuestion is null) { <a asp-action="Question" asp-route-id="@q.Id" asp-route-topics="@Model.TopicQuery" class="btn btn-secondary">Trả lời lại câu này</a> }
+                    @if (q.VariantQuestion is null) { <a asp-action="Question" asp-route-id="@q.Id" asp-route-topics="@Model.TopicQuery" asp-route-round="@Model.Round?.Id" class="btn btn-secondary">Trả lời lại câu này</a> }
                 </div>
             </div></section>
         }
@@ -63,9 +65,9 @@
                     }
                     <div class="question-text preserve" id="practiceQuestion">@(q.VariantQuestion ?? q.Question)</div>
                 </div>
-                <form asp-action="Submit" asp-route-id="@q.Id" asp-route-topics="@Model.TopicQuery" method="post" class="room-answer" id="practiceForm" data-preserve-on-limit data-rate-group="practice" data-timeout-seconds="@Model.TimeoutSeconds" data-busy-text="Đang chấm câu trả lời, vui lòng giữ trang mở. Bài của bạn đã được lưu.">
+                <form asp-action="Submit" asp-route-id="@q.Id" asp-route-topics="@Model.TopicQuery" asp-route-round="@Model.Round?.Id" method="post" class="room-answer" id="practiceForm" data-preserve-on-limit data-rate-group="practice" data-timeout-seconds="@Model.TimeoutSeconds" data-busy-text="Đang chấm câu trả lời, vui lòng giữ trang mở. Bài của bạn đã được lưu.">
                     <input type="hidden" name="attempt" value="@(q.AttemptCount + 1)" />
-                    @if (Model.Busy) { <div class="alert alert-info support-action-row mt-3 mb-0" role="status"><span>Bài của bạn đang được chấm. Tải lại trang sau ít phút để xem kết quả.</span> <a asp-action="Question" asp-route-id="@q.Id" asp-route-topics="@Model.TopicQuery" class="btn btn-secondary btn-sm">Tải lại trang</a></div> }
+                    @if (Model.Busy) { <div class="alert alert-info support-action-row mt-3 mb-0" role="status"><span>Bài của bạn đang được chấm. Tải lại trang sau ít phút để xem kết quả.</span> <a asp-action="Question" asp-route-id="@q.Id" asp-route-topics="@Model.TopicQuery" asp-route-round="@Model.Round?.Id" class="btn btn-secondary btn-sm">Tải lại trang</a></div> }
                     else if (hasDraft) { <div class="alert alert-info mt-3 mb-0" role="status">Bài bạn nộp lần trước chưa được chấm. Nội dung còn trong ô bên dưới.</div> }
                     <div class="answer-toolbar"><label for="practiceAnswer"><strong>Câu trả lời của bạn</strong></label><span class="answer-hint">Ý chính, cách làm, một ví dụ</span><span class="small text-muted" id="practiceCount">@Model.Answer.Replace("\r\n", "\n").Length.ToString("N0") / 20.000 ký tự</span></div>
                     <textarea class="form-control @(q.IsCoding ? "code-input" : "")" id="practiceAnswer" name="answer" required maxlength="20000" readonly="@Model.Busy" aria-invalid="@(Model.Error is null ? null : "true")" aria-describedby="practiceError" spellcheck="@(q.IsCoding ? "false" : null)">
@@ -105,7 +107,7 @@
             <dt>Rubric</dt><dd>@q.RubricVersion.Name</dd>
             <dt>Chủ đề</dt><dd>@if (tags.Length == 0) { <text>—</text> } @foreach (var tag in tags) { <span class="tag">@tag</span> }</dd>
         </dl>
-        @if (Model.Current is null && Model.NextId is int skip) { <a asp-action="Question" asp-route-id="@skip" asp-route-topics="@Model.TopicQuery" class="btn btn-secondary w-100">Sang câu tiếp theo</a> }
+        @if (Model.Current is null && Model.NextId is int skip) { <a asp-action="Question" asp-route-id="@skip" asp-route-topics="@Model.TopicQuery" asp-route-round="@Model.Round?.Id" class="btn btn-secondary w-100">Sang câu tiếp theo</a> }
         <p class="help-text mb-0">Điểm luyện lại không đổi điểm của buổi phỏng vấn.</p>
     </div></div></aside>
 </div>

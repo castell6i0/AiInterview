@@ -81,19 +81,17 @@ public sealed class ReportModel
     public ProgressModel? Progress { get; set; }
     public WeakStats? Weak { get; set; }
 }
-public sealed record ProgressScore(string Name, decimal? Before, decimal? Now);
 public sealed record WeakStats(int Total, int Practicing, int Mastered, int Attempts);
+public sealed record ProgressRow(WeakQuestion Question, PracticeAttempt? Practice, PracticeAttempt? Variant);
 public sealed class ProgressModel
 {
     public InterviewSession Session { get; init; } = null!;
-    public InterviewSession? Previous { get; init; }
-    public bool Provisional { get; init; }
-    public List<ProgressScore> Criteria { get; init; } = [];
-    public string[] Axes { get; init; } = [];
-    public List<ProgressScore> Topics { get; init; } = [];
-}
-public sealed class CompareModel
-{
-    public InterviewSession Left { get; set; } = null!;
-    public InterviewSession Right { get; set; } = null!;
+    public PracticeRound? Round { get; init; }
+    public List<PracticeRound> Rounds { get; init; } = [];
+    public List<ProgressRow> Rows { get; init; } = [];
+    public int Done => Rows.Count(r => r.Practice is not null || r.Variant is not null);
+    public List<ProgressRow> Counted => Rows.Where(r => r.Practice is not null && r.Question.FirstScore is not null).ToList();
+    public decimal? Before => Average(Counted.Select(r => r.Question.FirstScore!.Value));
+    public decimal? Now => Average(Counted.Select(r => r.Practice!.OverallScore));
+    private static decimal? Average(IEnumerable<decimal> scores) => scores.Any() ? Math.Round(scores.Average(), 2, MidpointRounding.AwayFromZero) : null;
 }

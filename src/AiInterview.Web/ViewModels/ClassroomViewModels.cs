@@ -87,5 +87,4 @@ public sealed class LecturerStudentVm
     public List<LecturerComment> Comments { get; set; } = [];
     public WeakStats Weak { get; set; } = new(0, 0, 0, 0);
     public ProgressModel? Latest { get; set; }
-    public Dictionary<Guid, InterviewSession> Previous { get; set; } = [];
 }

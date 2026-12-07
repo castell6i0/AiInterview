@@ -12,7 +12,7 @@ public sealed class RequestBodyLimitsOptions
         ["Interviews.Stream"] = 8192, ["Interviews.Answer"] = 131072, ["Interviews.Draft"] = 131072,
         ["Interviews.Create"] = 65536, ["Interviews.Cv"] = 8192, ["Profile.Save"] = 32768,
         ["Profile.CreateJd"] = 131072, ["Classes.Join"] = 8192, ["Interviews.Mark"] = 8192,
-        ["Practice.Submit"] = 262144, ["AiConsent.Index"] = 8192
+        ["Practice.Submit"] = 262144, ["Practice.Round"] = 8192, ["AiConsent.Index"] = 8192
     };
     public int Limit(string? controller, string? action) => controller == "Profile" && action == "Upload" ? UploadBytes
         : Endpoints.GetValueOrDefault($"{controller}.{action}", DefaultBytes);

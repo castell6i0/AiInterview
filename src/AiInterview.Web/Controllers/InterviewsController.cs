@@ -204,7 +204,7 @@ public sealed class InterviewsController(InterviewService interviews, AppDbConte
         return View(new ReportModel
         {
             Session = session, Usage = session.StudentId == UserId ? await db.AiRequestLogs.Where(x => x.SessionId == id).ToListAsync(ct) : [], Comments = await comments.OrderBy(c => c.CreatedAt).ToListAsync(ct), WeakQuestions = await WeakQuestionsAsync(id, ct),
-            Progress = progress ? await ProgressService.CompareAsync(db, id, ct) : null,
+            Progress = progress ? await ProgressService.CompareAsync(db, id, null, ct) : null,
             Weak = progress ? await ProgressService.WeakStatsAsync(db, session.StudentId, ct) : null
         });
     }
@@ -222,9 +222,10 @@ public sealed class InterviewsController(InterviewService interviews, AppDbConte
         return RedirectToAction(nameof(Replay), new { id });
     }
     [Authorize(Roles = Roles.Student)]
-    public async Task<IActionResult> Compare(Guid left, Guid right, CancellationToken ct)
+    public async Task<IActionResult> Compare(Guid id, int? round, CancellationToken ct)
     {
-        if (left == right) { TempData["Message"] = "Chọn hai buổi khác nhau để so sánh."; return RedirectToAction("History", "Dashboard"); }
-        return View(new CompareModel { Left = await interviews.GetOwnedAsync(UserId, left, ct), Right = await interviews.GetOwnedAsync(UserId, right, ct) });
+        if (!await db.Sessions.AnyAsync(s => s.Id == id && s.StudentId == UserId, ct)) return NotFound();
+        try { return View(await ProgressService.CompareAsync(db, id, round, ct)); }
+        catch (KeyNotFoundException) { return NotFound(); }
     }
 }

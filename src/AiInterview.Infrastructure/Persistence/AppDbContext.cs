@@ -26,6 +26,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
     public DbSet<QuestionSkillTag> QuestionSkillTags => Set<QuestionSkillTag>();
     public DbSet<WeakQuestion> WeakQuestions => Set<WeakQuestion>();
     public DbSet<PracticeAttempt> PracticeAttempts => Set<PracticeAttempt>();
+    public DbSet<PracticeRound> PracticeRounds => Set<PracticeRound>();
     public DbSet<Classroom> Classes => Set<Classroom>();
     public DbSet<ClassMember> ClassMembers => Set<ClassMember>();
     public DbSet<ClassBan> ClassBans => Set<ClassBan>();
@@ -223,6 +224,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
                 t.HasCheckConstraint("CK_PracticeAttempt_Score", "[OverallScore] BETWEEN 0 AND 10");
                 t.HasCheckConstraint("CK_PracticeAttempt_Number", "[AttemptNumber] > 0");
             });
+        });
+        model.Entity<PracticeRound>(e =>
+        {
+            e.HasOne(x => x.Session).WithMany().HasForeignKey(x => x.SessionId);
+            e.HasMany(x => x.Attempts).WithOne(x => x.PracticeRound).HasForeignKey(x => x.PracticeRoundId);
+            e.HasIndex(x => new { x.SessionId, x.CreatedAt });
         });
         model.Entity<Classroom>(e =>
         {

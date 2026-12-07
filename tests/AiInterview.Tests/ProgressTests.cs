@@ -20,44 +20,6 @@ public sealed partial class WeakPracticeTests
     private static readonly DateTimeOffset Start = new(2026, 11, 12, 7, 20, 0, TimeSpan.Zero);
 
     [Fact]
-    public void PreviousIsTheLatestEarlierCompleteSessionOfTheSameFiveFactorContext()
-    {
-        var a = Plain(0);
-        var provisional = Plain(10, s => { s.Evaluation!.IsProvisional = true; s.Evaluation.CompletionRate = 60; });
-        var unfinished = new[] { Plain(12, s => s.Status = SessionStatus.ReadyForEvaluation), Plain(14, s => s.Evaluation = null), Plain(16, s => s.Evaluation!.CompletionRate = 80) };
-        var c = Plain(20);
-        var others = new[] { Plain(30, s => s.PositionId = 2), Plain(31, s => s.Level = InterviewLevel.Fresher), Plain(32, s => s.Language = InterviewLanguage.English),
-            Plain(33, s => s.Kind = InterviewKind.Coding), Plain(34, s => s.RubricVersionId = 2) };
-        var same = Plain(40, s => { s.PlannedQuestionCount = 7; s.Persona = InterviewPersona.Strict; s.Mode = InterviewMode.Voice; });
-
-        var previous = ProgressService.Previous([same, .. others, c, .. unfinished, provisional, a]);
-
-        Assert.Same(a, previous[c.Id]);
-        Assert.Same(c, previous[same.Id]);
-        Assert.Equal(2, previous.Count);
-        Assert.Equal(6, new[] { c }.Concat(others).Select(ProgressContext.Of).Distinct().Count());
-    }
-
-    [Fact]
-    public void PreviousOrdersByEndedAtThenCreatedAtThenId()
-    {
-        var ids = new[] { Guid.NewGuid(), Guid.NewGuid() }.Order().ToArray();
-        var first = Plain(0, s => { s.CreatedAt = Start.AddHours(-5); s.EndedAt = Start.AddHours(-4); });
-        var second = Plain(0, s => { s.CreatedAt = Start.AddHours(-3); s.EndedAt = null; });
-        var third = Plain(0, s => { s.CreatedAt = Start.AddHours(-6); s.EndedAt = Start.AddHours(-2); });
-        var low = Plain(0, s => { s.Id = ids[0]; s.EndedAt = Start.AddHours(-1); });
-        var high = Plain(0, s => { s.Id = ids[1]; s.EndedAt = Start.AddHours(-1); });
-
-        var previous = ProgressService.Previous([high, third, low, first, second]);
-
-        Assert.Same(first, previous[second.Id]);
-        Assert.Same(second, previous[third.Id]);
-        Assert.Same(third, previous[low.Id]);
-        Assert.Same(low, previous[high.Id]);
-        Assert.Same(high, ProgressService.Ordered([low, third, high, first, second]).Last());
-    }
-
-    [Fact]
     public void CriteriaUseTheRadarFormulaRoundedToTwoDecimals()
     {
         var criteria = new[] { new RubricCriterion { Id = 1, Code = "accuracy" }, new RubricCriterion { Id = 2, Code = "custom", Name = "Riêng" } };
@@ -83,78 +45,112 @@ public sealed partial class WeakPracticeTests
     }
 
     [SqlFact]
-    public async Task ReportProgressComparesWithThePreviousCompleteSessionAndPracticeOnlyChangesWeakStats()
+    public async Task ReportProgressComparesTheSessionWithItsPracticeRoundOnTheSameQuestionsOnly()
     {
         await using var sql = await SqlIntegrationTests.SqlDatabase.CreateAsync();
         var owner = await sql.CreateStudentAsync();
-        Guid a, b, c, coding;
-        int retake;
+        var stranger = await sql.CreateStudentAsync();
+        Guid a, c;
+        int[] weak;
         await using (var db = sql.Context())
         {
-            (a, b, c, retake) = await SeedProgress(db, owner.Id);
-            var first = await db.Turns.SingleAsync(t => t.SessionId == a && t.SequenceNumber == 1);
-            var old = Weak(await db.Sessions.SingleAsync(s => s.Id == a), first, 5m);
-            old.AttemptCount = 2;
-            db.WeakQuestions.Add(old);
-            coding = (await Scored(db, owner.Id, 9m, 60, kind: InterviewKind.Coding, turns: [(1, "SQL", 9m), (2, "SQL", 9m), (3, "SQL", 9m), (4, "SQL", 9m), (5, "SQL", 9m)])).Id;
-            var running = await Scored(db, owner.Id, 0m, 70, turns: [(1, "SQL", 9m)]);
-            await db.Sessions.Where(s => s.Id == running.Id).ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, SessionStatus.InProgress));
-            await db.Evaluations.Where(e => e.SessionId == running.Id).ExecuteDeleteAsync();
+            (a, _, c, _) = await SeedProgress(db, owner.Id);
+            weak = await db.WeakQuestions.Where(w => w.SourceTurn!.SessionId == c).OrderBy(w => w.SourceTurn!.SequenceNumber).Select(w => w.Id).ToArrayAsync();
+        }
+        async Task<string> Reports()
+        {
+            await using var db = sql.Context();
+            return JsonSerializer.Serialize(await db.Evaluations.OrderBy(e => e.SessionId).Select(e => new { e.SessionId, e.OverallScore }).ToListAsync());
+        }
+        async Task Submit(int id, decimal score, string answer, int? round)
+        {
+            await using var db = sql.Context();
+            var attempt = await db.WeakQuestions.Where(w => w.Id == id).Select(w => w.AttemptCount + 1).SingleAsync();
+            Assert.Equal(attempt, await Practice(db, new GradingAi(_ => score)).SubmitAsync(owner.Id, id, attempt, answer, round, Ct));
+        }
+        async Task<(int Round, int Question)> Start()
+        {
+            await using var db = sql.Context();
+            var ai = new GradingAi(_ => 1m);
+            var result = Assert.IsType<RedirectToActionResult>(await Controller(new PracticeController(Practice(db, ai), new AiConsentService(db, ai)), owner.Id).Round(c, Ct));
+            Assert.Equal("Question", result.ActionName);
+            return ((int)result.RouteValues!["round"]!, (int)result.RouteValues["id"]!);
+        }
+        var reports = await Reports();
+
+        var empty = (await ReportFor(sql, owner.Id, c)).Progress!;
+        Assert.Null(empty.Round);
+        Assert.Equal(weak, empty.Rows.Select(r => r.Question.Id));
+        Assert.Null(empty.Before);
+        Assert.Empty((await ReportFor(sql, owner.Id, a)).Progress!.Rows);
+
+        await Submit(weak[0], 1m, "Luyện lẻ trước buổi luyện.", null);
+        var (round, first) = await Start();
+        Assert.Equal(weak[0], first);
+        await Submit(weak[0], 6m, "Trả lời lại có ví dụ.", round);
+        await Submit(weak[1], 2m, "Trả lời lại còn thiếu.", round);
+        Assert.Equal((round, weak[2]), await Start());
+        await using (var db = sql.Context())
+        {
+            var page = await Practice(db, new GradingAi(_ => 1m)).QuestionAsync(owner.Id, weak[2], null, ["Docker"], round, Ct);
+            Assert.Equal((weak[3], 3, 4, 2), (page.NextId, page.Round!.Number, page.Round.Count, page.Round.Done));
+            Assert.Empty(page.Topics);
+        }
+        await Submit(weak[2], 9m, "Câu đã vững vẫn luyện lại.", round);
+        await Submit(weak[3], 9m, "Đạt câu gốc.", round);
+        await Submit(weak[3], 8m, "Trả lời câu tương tự.", round);
+        await Submit(weak[0], 1m, "Luyện lẻ sau buổi luyện.", null);
+
+        var progress = (await ReportFor(sql, owner.Id, c)).Progress!;
+        Assert.Equal(round, progress.Round!.Id);
+        Assert.Equal(new decimal?[] { 6m, 2m, 9m, 9m }, progress.Rows.Select(r => r.Practice?.OverallScore));
+        Assert.Equal(new decimal?[] { null, null, null, 8m }, progress.Rows.Select(r => r.Variant?.OverallScore));
+        Assert.NotNull(progress.Rows[3].Variant!.VariantQuestion);
+        Assert.Equal((4, 3.00m, 6.50m), (progress.Done, progress.Before, progress.Now));
+
+        int late;
+        await using (var db = sql.Context())
+        {
+            var session = await db.Sessions.Include(s => s.Turns).SingleAsync(s => s.Id == c);
+            var added = Weak(session, session.Turns.Single(t => t.SequenceNumber == 5), 7m);
+            db.WeakQuestions.Add(added);
             await db.SaveChangesAsync();
+            late = added.Id;
         }
-
-        var report = await ReportFor(sql, owner.Id, c);
-        var progress = report.Progress!;
-        Assert.Equal(a, progress.Previous!.Id);
-        Assert.Equal((5.20m, 6.75m), (progress.Previous.Evaluation!.OverallScore, progress.Session.Evaluation!.OverallScore));
-        Assert.Equal(new decimal?[] { 5.40m, 5.65m, 5.90m, 6.15m, 6.40m }, progress.Criteria.Select(x => x.Before));
-        Assert.Equal(new decimal?[] { 6.10m, 6.33m, 6.55m, 6.78m, 7.00m }, progress.Criteria.Select(x => x.Now));
-        await using (var db = sql.Context())
-        {
-            var full = await db.Sessions.AsNoTracking().Include(s => s.RubricVersion).ThenInclude(r => r.Criteria).Include(s => s.Turns).ThenInclude(t => t.Evaluation).ThenInclude(e => e!.Scores).AsSplitQuery().SingleAsync(s => s.Id == c);
-            var criteria = full.RubricVersion.Criteria.OrderBy(x => x.Id).ToArray();
-            Assert.Equal(criteria.Select(x => x.Name), progress.Criteria.Select(x => x.Name));
-            Assert.Equal(criteria.Select(AiInterview.Web.Helpers.Ui.Axis), progress.Axes);
-        }
-        Assert.Equal(new[] { new ProgressScore("Docker", null, 6m), new ProgressScore("Git", 5m, null), new ProgressScore("SQL", 5.4m, 7m) }, progress.Topics);
-        Assert.Equal(new WeakStats(5, 4, 1, 5), report.Weak);
-
-        var firstReport = await ReportFor(sql, owner.Id, a);
-        Assert.False(firstReport.Progress!.Provisional);
-        Assert.Null(firstReport.Progress.Previous);
-        Assert.Empty(firstReport.Progress.Criteria);
-        Assert.Equal(new WeakStats(5, 4, 1, 5), firstReport.Weak);
-        var provisionalReport = await ReportFor(sql, owner.Id, b);
-        Assert.True(provisionalReport.Progress!.Provisional);
-        Assert.Null(provisionalReport.Progress.Previous);
-        Assert.Null((await ReportFor(sql, owner.Id, coding)).Progress!.Previous);
+        var (second, opened) = await Start();
+        Assert.NotEqual(round, second);
+        Assert.Equal(weak[0], opened);
+        var latest = (await ReportFor(sql, owner.Id, c)).Progress!;
+        Assert.Equal((second, 0, 5), (latest.Round!.Id, latest.Done, latest.Rows.Count));
+        Assert.Null(latest.Now);
 
         await using (var db = sql.Context())
         {
-            var dashboard = await new DashboardService(db).IndexAsync(owner.Id, null, null, null, Ct);
-            var points = dashboard.Progress.ToDictionary(p => p.Id);
-            Assert.Equal(new[] { a, c, coding }.Order(), points.Keys.Order());
-            Assert.Equal(points[a].Context, points[c].Context);
-            Assert.NotEqual(points[a].Context, points[coding].Context);
-            Assert.NotEqual(points[a].Position, points[coding].Position);
-        }
+            var ai = new GradingAi(_ => 1m);
+            InterviewsController Page(string user) => Controller(new InterviewsController(Interviews(db, ai), db, ai, new AiConsentService(db, ai)), user);
+            var view = Assert.IsType<ProgressModel>(Assert.IsType<ViewResult>(await Page(owner.Id).Compare(c, round, Ct)).Model);
+            Assert.Equal(weak, view.Rows.Select(r => r.Question.Id));
+            Assert.Equal((3.00m, 6.50m), (view.Before, view.Now));
+            Assert.Equal(new[] { second, round }, view.Rounds.Select(r => r.Id));
+            Assert.IsType<NotFoundResult>(await Page(stranger.Id).Compare(c, round, Ct));
+            Assert.IsType<NotFoundResult>(await Page(owner.Id).Compare(a, round, Ct));
 
-        var before = ProgressJson(progress);
-        string reports;
-        await using (var db = sql.Context()) reports = JsonSerializer.Serialize(await db.Evaluations.OrderBy(e => e.SessionId).Select(e => new { e.SessionId, e.OverallScore }).ToListAsync());
-        await using (var db = sql.Context())
-        {
-            var ai = new GradingAi(_ => 9m);
-            Assert.Equal(1, await Practice(db, ai).SubmitAsync(owner.Id, retake, 1, "Câu trả lời luyện lại có ví dụ cụ thể.", Ct));
+            var practice = Controller(new PracticeController(Practice(db, ai), new AiConsentService(db, ai)), owner.Id);
+            Assert.IsType<NotFoundResult>(await practice.Question(late, null, null, round, Ct));
+            Assert.IsType<NotFoundResult>(await practice.Submit(late, 1, "Không thuộc buổi luyện này.", null, round, Ct));
+            Assert.IsType<NotFoundResult>(await practice.Round(a, Ct));
+            var foreign = Controller(new PracticeController(Practice(db, ai), new AiConsentService(db, ai)), stranger.Id);
+            Assert.IsType<NotFoundResult>(await foreign.Round(c, Ct));
+            Assert.IsType<NotFoundResult>(await foreign.Question(weak[0], null, null, round, Ct));
+            Assert.Empty(ai.Requests);
+
+            var index = await Practice(db, ai).IndexAsync(owner.Id, 1, 1, 1, true, Ct);
+            var row = Assert.Single(index.Sessions);
+            Assert.Equal((c, 5, 2, 2, second, 0, 5, true), (row.Id, row.Count, row.Mastered, row.Rounds, row.Round!.Id, row.Round.Done, row.Round.Count, row.Round.Open));
+            Assert.Empty((await Practice(db, ai).IndexAsync(owner.Id, 1, 1, 1, false, Ct)).Sessions);
+            Assert.Empty((await Practice(db, ai).IndexAsync(stranger.Id, 1, 1, 1, true, Ct)).Sessions);
         }
-        Assert.Equal(new WeakStats(5, 4, 1, 6), (await ReportFor(sql, owner.Id, c)).Weak);
-        await using (var db = sql.Context())
-            Assert.Equal(2, await Practice(db, new GradingAi(_ => 9m)).SubmitAsync(owner.Id, retake, 2, "Câu tương tự trả lời bằng một ví dụ khác.", Ct));
-        var after = await ReportFor(sql, owner.Id, c);
-        Assert.Equal(before, ProgressJson(after.Progress!));
-        Assert.Equal(new WeakStats(5, 3, 2, 7), after.Weak);
-        await using (var db = sql.Context())
-            Assert.Equal(reports, JsonSerializer.Serialize(await db.Evaluations.OrderBy(e => e.SessionId).Select(e => new { e.SessionId, e.OverallScore }).ToListAsync()));
+        Assert.Equal(reports, await Reports());
     }
 
     [SqlFact]
@@ -167,13 +163,14 @@ public sealed partial class WeakPracticeTests
         var stranger = await sql.CreateStudentAsync();
         var leaver = await sql.CreateStudentAsync();
         int classId;
-        Guid a, c, submitted;
+        Guid c, submitted;
+        int round;
         await using (var db = sql.Context())
         {
             var (classroom, assignment) = await ClassroomSqlIntegrationTests.CreateClassAndAssignment(db, lecturer.Id, student.Id);
             classId = classroom.Id;
             await new LecturerService(db).CreateAsync(otherLecturer.Id, "Lớp khác");
-            (a, _, c, _) = await SeedProgress(db, student.Id);
+            (_, _, c, _) = await SeedProgress(db, student.Id);
             await db.Turns.Where(t => t.SessionId == c && t.SequenceNumber == 1).ExecuteUpdateAsync(s => s.SetProperty(t => t.CvEvidence, "Dự án InterviewLab"));
             await new ClassroomService(db).JoinAsync(leaver.Id, new JoinClassVm { Code = classroom.JoinCode, AcceptSharing = true });
             var earlier = ClassroomSqlIntegrationTests.Completed(leaver.Id, assignment);
@@ -185,6 +182,11 @@ public sealed partial class WeakPracticeTests
             db.WeakQuestions.Add(Weak(session, session.Turns[0], 4m));
             await db.SaveChangesAsync();
             submitted = session.Id;
+            var retried = await db.WeakQuestions.SingleAsync(w => w.SourceTurn!.SessionId == c && w.SourceTurn.SequenceNumber == 1);
+            var practiced = new PracticeRound { SessionId = c, Attempts = [new PracticeAttempt { WeakQuestionId = retried.Id, AttemptNumber = 2, Answer = "Luyện lại.", OverallScore = 6m, Model = "test" }] };
+            db.PracticeRounds.Add(practiced);
+            await db.SaveChangesAsync();
+            round = practiced.Id;
             await new ClassroomService(db).SubmitAsync(assignment.Id, submitted, leaver.Id);
             await new LecturerService(db).KickAsync(classId, leaver.Id, lecturer.Id);
             await new LecturerService(db).SetActiveAsync(classId, lecturer.Id, false);
@@ -194,7 +196,7 @@ public sealed partial class WeakPracticeTests
         var seen = await ReportFor(sql, lecturer.Id, c, Roles.Lecturer);
         Assert.Equal("Dự án InterviewLab", own.Session.Turns.Single(t => t.SequenceNumber == 1).CvEvidence);
         Assert.Equal(ProgressJson(own.Progress!), ProgressJson(seen.Progress!));
-        Assert.Equal(a, seen.Progress!.Previous!.Id);
+        Assert.Equal((round, 6m), (seen.Progress!.Round!.Id, seen.Progress.Rows[0].Practice!.OverallScore));
         Assert.Equal(new WeakStats(4, 3, 1, 3), seen.Weak);
         Assert.NotEmpty(own.WeakQuestions);
         Assert.Empty(seen.WeakQuestions);
@@ -206,7 +208,6 @@ public sealed partial class WeakPracticeTests
             Assert.Equal(c, page.Latest!.Session.Id);
             Assert.Equal(ProgressJson(own.Progress!), ProgressJson(page.Latest));
             Assert.Equal(new WeakStats(4, 3, 1, 3), page.Weak);
-            Assert.Equal(a, Assert.Single(page.Previous).Value.Id);
             Assert.Null(await new LecturerService(db).StudentAsync(classId, student.Id, otherLecturer.Id));
             Assert.Null(await new LecturerService(db).StudentAsync(classId, leaver.Id, lecturer.Id));
         }
@@ -218,20 +219,9 @@ public sealed partial class WeakPracticeTests
         Assert.Null(left.Progress);
         Assert.Null(left.Weak);
         var leaverOwn = await ReportFor(sql, leaver.Id, submitted);
-        Assert.NotNull(leaverOwn.Progress!.Previous);
+        Assert.Null(leaverOwn.Progress!.Round);
+        Assert.Single(leaverOwn.Progress.Rows);
         Assert.Equal(new WeakStats(1, 1, 0, 0), leaverOwn.Weak);
-    }
-
-    private static InterviewSession Plain(int minutes, Action<InterviewSession>? change = null)
-    {
-        var session = new InterviewSession
-        {
-            StudentId = "student", PositionId = 1, Level = InterviewLevel.Intern, Language = InterviewLanguage.Vietnamese, Kind = InterviewKind.Technical, RubricVersionId = 1,
-            Status = SessionStatus.Completed, CreatedAt = Start.AddMinutes(minutes - 30), EndedAt = Start.AddMinutes(minutes),
-            Evaluation = new Evaluation { OverallScore = 5m, CompletionRate = 100 }
-        };
-        change?.Invoke(session);
-        return session;
     }
 
     private static async Task<(Guid A, Guid B, Guid C, int Retake)> SeedProgress(AppDbContext db, string student)
@@ -328,11 +318,10 @@ public sealed partial class WeakPracticeTests
     {
         await using var sql = await SqlIntegrationTests.SqlDatabase.CreateAsync();
         var owner = await sql.CreateStudentAsync();
-        Guid earlier;
         var ids = new Dictionary<SessionStatus, Guid>();
         await using (var db = sql.Context())
         {
-            earlier = (await Scored(db, owner.Id, 5.2m, 10, turns: [(1, "SQL", 5m), (2, "SQL", 5m), (3, "SQL", 5m), (4, "SQL", 5m), (5, "SQL", 5m)])).Id;
+            await Scored(db, owner.Id, 5.2m, 10, turns: [(1, "SQL", 5m), (2, "SQL", 5m), (3, "SQL", 5m), (4, "SQL", 5m), (5, "SQL", 5m)]);
             var position = await db.Positions.Where(p => p.IsActive).OrderBy(p => p.Id).Select(p => p.Id).FirstAsync();
             var rubric = await db.RubricVersions.Where(r => r.IsActive).Select(r => r.Id).SingleAsync();
             foreach (var (status, answered, draft) in new[] { (SessionStatus.Created, 0, (string?)null), (SessionStatus.InProgress, 2, "Nháp cũ"), (SessionStatus.AwaitingQuestion, 2, null), (SessionStatus.ReadyForEvaluation, 5, null) })
@@ -380,7 +369,7 @@ public sealed partial class WeakPracticeTests
         foreach (var (status, id) in ids)
         {
             var report = await ReportFor(sql, owner.Id, id);
-            Assert.Equal(status == SessionStatus.ReadyForEvaluation ? (false, (Guid?)earlier) : (true, null), (report.Progress!.Provisional, report.Progress.Previous?.Id));
+            Assert.Null(report.Progress!.Round);
             Assert.NotNull(report.Weak);
         }
     }
@@ -423,7 +412,7 @@ public sealed partial class WeakPracticeTests
 
     private static string ProgressJson(ProgressModel model) => JsonSerializer.Serialize(new
     {
-        model.Session.Id, Previous = model.Previous?.Id, model.Provisional, model.Criteria, model.Topics, model.Axes,
-        Now = model.Session.Evaluation?.OverallScore, Before = model.Previous?.Evaluation?.OverallScore
+        model.Session.Id, Round = model.Round?.Id, model.Before, model.Now,
+        Rows = model.Rows.Select(r => new { r.Question.Id, r.Question.FirstScore, Practice = r.Practice?.OverallScore, Variant = r.Variant?.OverallScore })
     });
 }

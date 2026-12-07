@@ -1,49 +1,59 @@
-@using System.Text.Json
 @model ProgressModel
 @{
     var own = ViewData["Own"] is true;
-    void Row(ProgressScore row)
-    {
-        <tr><td>@row.Name</td><td class="num">@(row.Before?.ToString("0.00") ?? "—")</td><td class="num">@(row.Now?.ToString("0.00") ?? "—")</td>
-            <td class="num">@if (row is { Before: decimal before, Now: decimal now }) { var delta = Ui.Delta(now, before); <span class="score-value @delta.Tone">@delta.Text @delta.Word</span> } else if (row.Before is null) { <span>mới</span> } else { <span class="text-muted">không hỏi ở buổi này</span> }</td></tr>
-    }
+    var detail = ViewData["Detail"] is true;
+    var round = Model.Round;
+    var open = round is not null && round.Id == Model.Rounds[0].Id && Model.Done < Model.Rows.Count;
+    string Label(WeakQuestion question) => question.SourceTurn is { } turn ? $"Câu {turn.MainQuestionNumber}{(turn.FollowUpDepth > 0 ? $" · Hỏi thêm {turn.FollowUpDepth}" : "")}" : "Câu";
 }
-<h2 class="h4">@(ViewData["CompareTitle"] as string ?? "So với buổi trước")</h2>
-@if (Model.Provisional)
+<h2 class="h4">@(ViewData["CompareTitle"] as string ?? "Buổi gốc và buổi luyện điểm yếu")</h2>
+@if (Model.Rows.Count == 0)
 {
-    <div class="chart-empty mb-4"><p class="mb-0">Báo cáo chưa đầy đủ nên không so với buổi khác. Trả lời đủ mọi câu chính để có phần so sánh.</p></div>
+    <div class="chart-empty mb-4"><p class="mb-0">Buổi này không có câu nào trong Luyện điểm yếu nên chưa có gì để so.</p></div>
 }
-else if (Model.Previous is not { } previous)
+else if (round is null)
 {
-    <div class="chart-empty mb-4"><p class="@(own ? "mb-3" : "mb-0")">Chưa có buổi trước để so. Phần này xuất hiện từ buổi hoàn chỉnh thứ hai cùng vị trí, cấp độ, ngôn ngữ, loại phỏng vấn và rubric.</p>@if (own) { <a asp-controller="Interviews" asp-action="Create" class="btn btn-secondary">Tạo buổi luyện</a> }</div>
+    <div class="chart-empty mb-4"><p class="@(own ? "mb-3" : "mb-0")">Chưa luyện lại @Model.Rows.Count câu yếu của buổi này. Phần này so điểm lần đầu với điểm khi luyện lại đúng các câu đó.</p>@if (own) { <form asp-controller="Practice" asp-action="Round" asp-route-sessionId="@Model.Session.Id" method="post"><button type="submit" class="btn btn-primary">Luyện cả buổi này</button></form> }</div>
 }
 else
 {
-    var before = previous.Evaluation!.OverallScore; var now = Model.Session.Evaluation!.OverallScore; var delta = Ui.Delta(now, before); var beforeBand = Ui.Score(before); var nowBand = Ui.Score(now);
-    <div class="support-action-row mb-3"><p class="mb-0">Buổi trước @Ui.Time(previous.CreatedAt), cùng vị trí, cấp độ, ngôn ngữ, loại phỏng vấn và rubric.</p><a asp-controller="Interviews" asp-action="Report" asp-route-id="@previous.Id" class="btn btn-secondary btn-sm">Mở báo cáo buổi trước</a></div>
-    <dl class="kpi-grid">
-        <div class="kpi"><dt>Buổi trước</dt><dd class="score-@beforeBand.Band"><span class="kpi-value score-value">@before.ToString("0.00")</span><span class="kpi-unit">/10</span><span class="score-label">@beforeBand.Label</span></dd></div>
-        <div class="kpi"><dt>Buổi này</dt><dd class="score-@nowBand.Band"><span class="kpi-value score-value">@now.ToString("0.00")</span><span class="kpi-unit">/10</span><span class="score-label">@nowBand.Label</span></dd></div>
-        <div class="kpi"><dt>Chênh lệch</dt><dd><span class="kpi-value score-value @delta.Tone">@delta.Text</span><span class="score-label @delta.Tone">@delta.Word</span></dd></div>
-    </dl>
-    <div class="row g-4 mb-4">
-        <div class="col-lg-5"><div class="chart-box" style="height:280px"><canvas id="progressRadar" role="img" aria-label="Biểu đồ radar năm tiêu chí của buổi trước và buổi này, thang 0 đến 10"></canvas></div></div>
-        <div class="col-lg-7"><h3 class="h5">Điểm theo tiêu chí</h3><div class="table-responsive" tabindex="0" aria-label="Bảng điểm theo tiêu chí"><table class="table table-sm"><thead><tr><th style="min-width:9rem">Tiêu chí</th><th class="num">Buổi trước</th><th class="num">Buổi này</th><th class="num">Chênh lệch</th></tr></thead><tbody>@foreach (var row in Model.Criteria) { Row(row); }</tbody></table></div></div>
+    var counted = Model.Counted;
+    <div class="support-action-row mb-3">
+        <p class="mb-0">Buổi luyện @Ui.Time(round.CreatedAt) · Đã luyện @Model.Done/@Model.Rows.Count câu</p>
+        @if (own)
+        {
+            <div class="d-flex flex-wrap gap-2">
+                @if (!detail) { <a asp-controller="Interviews" asp-action="Compare" asp-route-id="@Model.Session.Id" asp-route-round="@round.Id" class="btn btn-secondary btn-sm">So sánh từng câu</a> }
+                <form asp-controller="Practice" asp-action="Round" asp-route-sessionId="@Model.Session.Id" method="post"><button type="submit" class="btn btn-sm @(open ? "btn-primary" : "btn-secondary")">@(open ? "Tiếp tục buổi luyện" : "Luyện lại cả buổi")</button></form>
+            </div>
+        }
     </div>
-    <h3 class="h5">Điểm theo chủ đề</h3>
-    @if (Model.Topics.Count == 0) { <p class="text-muted mb-4">Hai buổi chưa có câu được chấm gắn chủ đề.</p> }
-    else { <div class="table-responsive mb-4" tabindex="0" aria-label="Bảng điểm theo chủ đề"><table class="table table-sm"><thead><tr><th style="min-width:9rem">Chủ đề</th><th class="num">Buổi trước</th><th class="num">Buổi này</th><th class="num">Chênh lệch</th></tr></thead><tbody>@foreach (var row in Model.Topics) { Row(row); }</tbody></table></div> }
-    <script id="progressCompareData" type="application/json">@Html.Raw(JsonSerializer.Serialize(new { labels = Model.Axes, before = Model.Criteria.Select(x => x.Before), now = Model.Criteria.Select(x => x.Now) }))</script>
-    <script>
-    document.addEventListener('DOMContentLoaded', () => {
-        const canvas = document.getElementById('progressRadar');
-        if (!canvas || !window.Chart || !window.ChartTheme) return;
-        const d = JSON.parse(document.getElementById('progressCompareData').textContent), accent = ChartTheme.token('--accent'), muted = ChartTheme.token('--muted');
-        const chart = new Chart(canvas, { type: 'radar', data: { labels: d.labels, datasets: [
-            { label: 'Buổi này', data: d.now, borderColor: accent, backgroundColor: ChartTheme.fill('--accent'), pointBackgroundColor: accent, borderWidth: 2 },
-            { label: 'Buổi trước', data: d.before, borderColor: muted, backgroundColor: 'transparent', pointBackgroundColor: muted, borderDash: [6, 4], borderWidth: 2, fill: false }] },
-            options: { maintainAspectRatio: false, scales: { r: { min: 0, max: 10, ticks: { stepSize: 2 } } }, plugins: { legend: { position: 'bottom' } } } });
-        document.getElementById('tab-progress')?.addEventListener('shown.bs.tab', () => chart.resize());
-    });
-    </script>
+    @if (Model.Before is decimal before && Model.Now is decimal now)
+    {
+        var delta = Ui.Delta(now, before); var beforeBand = Ui.Score(before); var nowBand = Ui.Score(now);
+        <dl class="kpi-grid">
+            <div class="kpi"><dt>Lần đầu</dt><dd class="score-@beforeBand.Band"><span class="kpi-value score-value">@before.ToString("0.00")</span><span class="kpi-unit">/10</span><span class="score-label">@beforeBand.Label</span></dd></div>
+            <div class="kpi"><dt>Lần luyện</dt><dd class="score-@nowBand.Band"><span class="kpi-value score-value">@now.ToString("0.00")</span><span class="kpi-unit">/10</span><span class="score-label">@nowBand.Label</span></dd></div>
+            <div class="kpi"><dt>Chênh lệch</dt><dd><span class="kpi-value score-value @delta.Tone">@delta.Text</span><span class="score-label @delta.Tone">@delta.Word</span></dd></div>
+        </dl>
+        <p class="small text-muted">Trung bình trên @counted.Count câu đã luyện lại câu gốc. Câu tương tự do AI ra không tính vào chênh lệch.</p>
+    }
+    else { <p class="text-muted">Chưa có câu gốc nào được luyện lại trong buổi luyện này.</p> }
+    <div class="table-responsive mb-4" tabindex="0" aria-label="Bảng điểm lần đầu và lần luyện của từng câu"><table class="table table-sm">
+        <thead><tr><th style="min-width:14rem">Câu</th><th class="num">Lần đầu</th><th class="num">Lần luyện</th><th class="num">Chênh lệch</th></tr></thead>
+        <tbody>
+        @foreach (var row in Model.Rows)
+        {
+            var first = row.Question.FirstScore;
+            <tr><td><span class="section-label">@Label(row.Question)</span><span class="clamp-2">@row.Question.Question</span></td>
+                <td class="num">@(first?.ToString("0.00") ?? "—")</td>
+                <td class="num">@(row.Practice?.OverallScore.ToString("0.00") ?? "—")</td>
+                <td class="num">@if (row.Practice is { } practice && first is decimal start) { var delta = Ui.Delta(practice.OverallScore, start); <span class="score-value @delta.Tone">@delta.Text @delta.Word</span> } else { <span class="text-muted">@(row.Variant is null ? "chưa luyện" : "chỉ có câu tương tự")</span> }</td></tr>
+            @if (row.Variant is { } variant)
+            {
+                <tr><td><span class="pill pill-info">Câu tương tự do AI ra</span><span class="clamp-2">@variant.VariantQuestion</span></td><td class="num">—</td><td class="num">@variant.OverallScore.ToString("0.00")</td><td class="num text-muted">không tính</td></tr>
+            }
+        }
+        </tbody>
+    </table></div>
 }

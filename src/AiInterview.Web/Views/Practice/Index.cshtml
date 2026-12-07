@@ -14,6 +14,30 @@
 </div>
 <partial name="_AiNotice" model="Model.Ai" />
 <p class="help-text mt-0 mb-4">Câu dưới 5 điểm tự vào đây sau khi chấm. Đạt từ 7 điểm ở câu gốc thì AI ra một câu tương tự cùng chủ đề; đạt từ 7 ở câu đó mới chuyển sang Đã vững.</p>
+<ul class="nav nav-tabs mb-4" aria-label="Chế độ luyện">
+    <li class="nav-item"><a asp-action="Index" class="nav-link @(Model.BySession ? "" : "active")" aria-current="@(Model.BySession ? null : "page")">Luyện từng câu</a></li>
+    <li class="nav-item"><a asp-action="Index" asp-route-mode="session" class="nav-link @(Model.BySession ? "active" : "")" aria-current="@(Model.BySession ? "page" : null)">Luyện theo buổi</a></li>
+</ul>
+@if (Model.BySession)
+{
+    <section aria-labelledby="sessionsHeading">
+        <div class="section-head"><h2 class="h4 mb-0" id="sessionsHeading">Theo buổi phỏng vấn</h2>@if (Model.SessionCount > 0) { <span class="small text-muted">@Model.SessionCount buổi · Trang @Model.SessionPage / @Model.SessionPageCount</span> }</div>
+        <p class="help-text mt-0">Mỗi buổi gom các câu yếu của buổi đó. Luyện cả buổi sẽ mở lần lượt từng câu, AI chấm từng câu như khi luyện lẻ. Phần Tiến bộ so điểm lần đầu với điểm ở buổi luyện.</p>
+        @if (Model.SessionCount == 0) { <p class="chart-empty">Các câu đang có không thuộc buổi phỏng vấn nào.</p> }
+        else
+        {
+            <ul class="session-list practice-list is-plain">@foreach (var row in Model.Sessions) { <partial name="_PracticeSessionRow" model="row" /> }</ul>
+            @if (Model.SessionPageCount > 1)
+            {
+                <nav class="d-flex justify-content-between my-3" aria-label="Phân trang buổi phỏng vấn">
+                    @if (Model.SessionPage > 1) { <a asp-action="Index" asp-route-mode="session" asp-route-sessionPage="@(Model.SessionPage - 1)" class="btn btn-secondary">← Trang trước</a> } else { <span></span> }
+                    @if (Model.SessionPage < Model.SessionPageCount) { <a asp-action="Index" asp-route-mode="session" asp-route-sessionPage="@(Model.SessionPage + 1)" class="btn btn-secondary">Trang sau →</a> }
+                </nav>
+            }
+        }
+    </section>
+    return;
+}
 <section aria-labelledby="practicingHeading">
     <div class="section-head"><h2 class="h4 mb-0" id="practicingHeading">Đang luyện</h2>@if (Model.PracticingCount > 0) { <span class="small text-muted">@Model.PracticingCount câu · Trang @Model.Page / @Model.PageCount</span> }</div>
     @if (Model.PracticingCount == 0) { <p class="chart-empty">Không còn câu nào đang luyện. Câu luyện lại dưới 7 điểm sẽ quay về đây.</p> }

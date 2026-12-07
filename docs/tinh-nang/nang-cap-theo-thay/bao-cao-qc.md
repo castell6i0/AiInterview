@@ -161,3 +161,14 @@ PM chạy: build 0 lỗi, 424/424 test .NET gồm SQL, 57/57 test JS, `has-pendi
 | 6 | Bấm "Luyện các chủ đề này" thì vào luyện luôn, không tạo buổi | Nút và tên từng chủ đề ở Tổng quan mở `/Practice/Topics?topics=…`: chuyển thẳng tới câu yếu điểm thấp nhất có chủ đề đó (Đang luyện trước, rồi Đã vững), không gọi AI. "Luyện câu tiếp theo" giữ trong các chủ đề đó. Không có câu nào thì về trang Luyện điểm yếu kèm thông báo và lối tạo buổi tập trung | `WeakPracticeTests` |
 
 PM chạy: build 0 lỗi, 425/425 test .NET gồm SQL, 57/57 test JS, `Test-SourceSecrets.ps1` đạt (330 file). Chưa xem bằng mắt sau khi đổi.
+
+## Đổi theo yêu cầu chủ dự án (07/12/2026, lần 3)
+
+Chủ dự án chốt: thêm bảng buổi luyện; làm lần lượt từng câu; buổi luyện gồm mọi câu yếu của buổi gốc; đổi mọi chỗ so sánh sang "buổi gốc → buổi luyện".
+
+| # | Yêu cầu | Cách làm | Test |
+|---|---|---|---|
+| 7 | `/Practice` có 2 chế độ: luyện từng câu và luyện theo buổi | Tab "Luyện từng câu" giữ như cũ. Tab "Luyện theo buổi" (`?mode=session`) gom câu yếu theo buổi gốc, phân trang 20 buổi. "Luyện cả buổi này" (POST `/Practice/Round`, chống giả mạo, giới hạn `practice`, body 8 KB) tạo `PracticeRounds` hoặc tiếp tục buổi luyện mới nhất còn câu chưa làm, rồi mở câu đầu chưa làm. Trang câu có `?round=`: hiện "Câu x/y", "câu tiếp theo" chỉ đi qua câu chưa làm của buổi luyện, hết câu thì "Xem kết quả buổi luyện". AI chấm từng câu, giữ luật câu tương tự. Câu không thuộc buổi luyện, buổi luyện của người khác: 404, không gọi AI. Migration `AddPracticeRound` (bảng mới, cột nullable, không raw SQL) | `ProgressTests`, `WeakPracticeTests`, `RequestProtectionTests` |
+| 8 | Tiến bộ so buổi gốc với buổi luyện của nó, trên đúng câu đã luyện | `ProgressService.CompareAsync(session, round)`: mỗi câu lấy `FirstScore` → lần nộp câu gốc mới nhất trong buổi luyện; trung bình và chênh lệch chỉ tính câu đã luyện câu gốc. Câu tương tự hiện dòng riêng "Câu tương tự do AI ra", "không tính". Luyện lẻ ngoài buổi luyện không đổi phần này. Áp cho tab Tiến bộ, trang `/Interviews/Compare/{id}?round=` (câu trả lời cạnh nhau, chọn buổi luyện), trang sinh viên của giảng viên (buổi luyện gần nhất). Bỏ so hai buổi khác câu hỏi: form "So sánh hai buổi" ở Lịch sử, chênh lệch theo buổi trước ở trang giảng viên, `ProgressService.Previous` | `ProgressTests` |
+
+PM chạy: build 0 lỗi, 425/425 test .NET gồm SQL, 57/57 test JS, `has-pending-model-changes` không còn thay đổi, `Test-SourceSecrets.ps1` đạt (332 file). Xem bằng mắt trên web thử (DB `AiInterview_Test_Ui`, nền tối, rộng 800): tab Luyện theo buổi, tạo buổi luyện, trang câu "Câu 1/3", tab Tiến bộ, trang so sánh có câu tương tự. Chưa chạy với AI thật, chưa xem trang giảng viên, nền sáng và mobile.

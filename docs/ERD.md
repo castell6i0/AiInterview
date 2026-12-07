@@ -6,7 +6,7 @@ Bộ StarUML/PDF/SQL `InterviewLab-UseCase-ERD-SQL.zip` bàn giao trước là �
 
 **Cập nhật 04/12/2026** (migration `20261204030242_AddWeakPracticeCvAndClassBank`):
 
-- Bảng mới `WeakQuestions` (câu cần luyện của sinh viên) và `PracticeAttempts` (từng lần luyện lại). Migration `AddPracticeVariant` thêm `VariantQuestion` cho cả hai bảng.
+- Bảng mới `WeakQuestions` (câu cần luyện của sinh viên) và `PracticeAttempts` (từng lần luyện lại). Migration `AddPracticeVariant` thêm `VariantQuestion` cho cả hai bảng. Migration `AddPracticeRound` thêm `PracticeRounds` (buổi luyện điểm yếu của một buổi gốc) và `PracticeAttempts.PracticeRoundId`.
 - `AspNetUsers` thêm `AiConsentProvider`, `AiConsentAt`: nhà cung cấp AI người dùng đã đồng ý và thời điểm đồng ý.
 - `Sessions` thêm `UsesCvItems` (buổi phỏng vấn theo CV hỏi theo từng mục CV); `Turns` thêm `CvEvidence` (mục CV mà câu hỏi dựa vào, chỉ chủ buổi thấy).
 - Enum `InterviewKind` có thêm giá trị `Cv = 6` ("Theo CV").
@@ -222,6 +222,8 @@ erDiagram
     Positions ||--o{ WeakQuestions : context
     RubricVersions ||--o{ WeakQuestions : context
     WeakQuestions ||--o{ PracticeAttempts : attempts
+    Sessions ||--o{ PracticeRounds : practice_rounds
+    PracticeRounds |o--o{ PracticeAttempts : round_attempts
 
     WeakQuestions {
         int Id PK
@@ -249,9 +251,15 @@ erDiagram
         datetimeoffset BusyUntil
         rowversion RowVersion
     }
+    PracticeRounds {
+        int Id PK
+        guid SessionId FK
+        datetimeoffset CreatedAt
+    }
     PracticeAttempts {
         int Id PK
         int WeakQuestionId FK
+        int PracticeRoundId FK
         int AttemptNumber
         string VariantQuestion
         string Answer
@@ -264,7 +272,7 @@ erDiagram
 
 Câu dưới 5 điểm tự thành một dòng `WeakQuestions` sau khi chấm; câu từ 5 điểm vào khi sinh viên tick "Cần luyện thêm". Mỗi lượt chỉ có tối đa một dòng (`SourceTurnId` unique khi khác `NULL`). `Status`: `Practicing = 0`, `Mastered = 1`. Đạt từ 7 ở câu gốc thì AI ra câu tương tự, lưu vào `VariantQuestion`; đạt từ 7 ở câu tương tự mới là `Mastered`, dưới 7 thì xóa `VariantQuestion` để quay về câu gốc. `PracticeAttempts.VariantQuestion` ghi câu tương tự đã trả lời (`NULL` là câu gốc). Bối cảnh (vị trí, cấp độ, ngôn ngữ, loại, rubric) được chụp từ buổi gốc. `QuestionBankId` dành cho câu lấy từ ngân hàng nhưng **chưa dùng**; check constraint chỉ cho một trong hai nguồn. Luyện lại chỉ ghi `PracticeAttempts` và cập nhật `WeakQuestions`, không sửa `TurnEvaluations` hay `Evaluations` của buổi gốc.
 
-**Tiến bộ không có bảng riêng.** Phần so sánh được tính khi đọc từ `Sessions`, `Evaluations`, `TurnEvaluations`, `TurnScores` và `WeakQuestions`: buổi hoàn chỉnh (`Completed`, có `Evaluation`, `IsProvisional = 0`, `CompletionRate = 100`) so với buổi hoàn chỉnh liền trước của cùng sinh viên, cùng `PositionId`, `Level`, `Language`, `Kind`, `RubricVersionId`, theo `EndedAt` (không có thì `CreatedAt`), trùng thì theo `Id`.
+**Buổi luyện điểm yếu và tiến bộ.** "Luyện cả buổi này" tạo một dòng `PracticeRounds` cho buổi gốc, hoặc tiếp tục buổi luyện mới nhất khi còn câu chưa làm. Câu của một buổi luyện là các `WeakQuestions` có lượt gốc thuộc buổi đó và `CreatedAt <= PracticeRounds.CreatedAt`, theo thứ tự lượt; câu thêm sau không lọt vào buổi luyện cũ. Lần nộp trong buổi luyện ghi `PracticeAttempts.PracticeRoundId`; luyện lẻ để `NULL`. Phần Tiến bộ tính khi đọc: mỗi câu lấy `FirstScore` làm lần đầu và lần nộp câu gốc mới nhất trong buổi luyện (`VariantQuestion IS NULL`) làm lần luyện; lần nộp câu tương tự hiện riêng, không vào chênh lệch. Không còn so hai buổi phỏng vấn khác nhau.
 
 ## Ngân hàng câu hỏi, lớp và bài tập
 
@@ -375,8 +383,8 @@ erDiagram
 | Giữ bảng `UserAiSettings` dù không dùng | Bản trước lưu key cá nhân đã mã hóa ở đây. Ứng dụng nay chỉ dùng key chung trong cấu hình máy chủ; bảng được giữ để không xóa dữ liệu khi nâng cấp |
 | Đồng ý AI lưu trên `AspNetUsers` | Một tài khoản đồng ý một lần cho nhà cung cấp đang dùng; đổi nhà cung cấp thì `AiConsentProvider` không khớp và ứng dụng hỏi lại |
 | `WeakQuestions` chụp lại câu hỏi và bối cảnh | Danh sách luyện không đổi khi câu hỏi hay vị trí gốc thay đổi |
-| `PracticeAttempts` tách khỏi `TurnEvaluations` | Điểm luyện lại không làm đổi điểm buổi, báo cáo hay phần tiến bộ |
-| Tiến bộ tính khi đọc, không lưu | Không có dữ liệu thừa phải đồng bộ; cùng công thức với biểu đồ radar của báo cáo |
+| `PracticeAttempts` tách khỏi `TurnEvaluations` | Điểm luyện lại không làm đổi điểm buổi hay báo cáo |
+| Tiến bộ tính khi đọc từ `PracticeRounds` và `PracticeAttempts` | Chỉ lưu buổi luyện và lần nộp; trung bình, chênh lệch tính lại mỗi lần xem nên không phải đồng bộ |
 | Không xóa dây chuyền bản ghi nghiệp vụ | Giữ bằng chứng học tập và tránh multiple cascade paths của SQL Server; dịch vụ kiểm tra liên kết trước khi xóa |
 | `AssignmentSubmission.SessionId` unique | Một buổi chỉ nộp một lần cho một bài; lần luyện lại là một session mới |
 

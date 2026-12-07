@@ -19,7 +19,7 @@ public class PersistenceModelTests
         using var db = Context();
         var domainTypes = typeof(InterviewSession).Assembly.GetTypes()
             .Where(x => x.IsClass && !x.IsAbstract && x.Namespace == typeof(InterviewSession).Namespace).ToArray();
-        Assert.Equal(24, domainTypes.Length);
+        Assert.Equal(25, domainTypes.Length);
         foreach (var type in domainTypes)
         {
             var entity = db.Model.FindEntityType(type);

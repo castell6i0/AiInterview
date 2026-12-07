@@ -255,6 +255,8 @@ public class PracticeAttempt
     public int Id { get; set; }
     public int WeakQuestionId { get; set; }
     public WeakQuestion WeakQuestion { get; set; } = null!;
+    public int? PracticeRoundId { get; set; }
+    public PracticeRound? PracticeRound { get; set; }
     public int AttemptNumber { get; set; }
     public string? VariantQuestion { get; set; }
     public string Answer { get; set; } = "";
@@ -262,6 +264,14 @@ public class PracticeAttempt
     public string ResultJson { get; set; } = "{}";
     public string Model { get; set; } = "";
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+public class PracticeRound
+{
+    public int Id { get; set; }
+    public Guid SessionId { get; set; }
+    public InterviewSession Session { get; set; } = null!;
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public List<PracticeAttempt> Attempts { get; set; } = [];
 }
 public class Classroom
 {

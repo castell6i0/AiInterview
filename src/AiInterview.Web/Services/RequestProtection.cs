@@ -65,7 +65,7 @@ public static class RequestProtection
             ("Interviews", "Create" or "Cv") => "session-create",
             ("Profile", "Upload") => "upload-cv",
             ("Profile", "AnalyzeCv" or "CompareGap") => "ai-analysis",
-            ("Practice", "Submit") => "practice",
+            ("Practice", "Submit" or "Round") => "practice",
             ("AiConsent", "Index") => "ai-consent",
             ("Classes", "Join") => "class-join",
             ("Admin" or "Lecturer", _) => "admin-write",

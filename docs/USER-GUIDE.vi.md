@@ -36,16 +36,16 @@ Mở **Phỏng vấn theo CV** để được hỏi về dự án, kinh nghiệm
 
 Báo cáo có các tab **Tổng quan**, **Từng câu**, **Tiến bộ**, **Kế hoạch ôn tập** và **Nhận xét giảng viên**.
 
-Tab **Tiến bộ** so buổi này với buổi hoàn chỉnh liền trước có cùng vị trí, cấp độ, ngôn ngữ, loại phỏng vấn và rubric:
+Tab **Tiến bộ** so buổi này với **buổi luyện điểm yếu** của nó, trên đúng các câu yếu đã luyện lại (không so hai buổi khác câu hỏi):
 
-- Điểm tổng của buổi trước, buổi này và chênh lệch, ví dụ "+1,55 tăng", "−0,40 giảm", "0,00 giữ nguyên".
-- Điểm năm tiêu chí trên biểu đồ radar và bảng, khớp với biểu đồ ở tab Tổng quan.
-- Điểm từng chủ đề. Chủ đề chỉ có ở buổi này ghi "mới"; chỉ có ở buổi trước ghi "không hỏi ở buổi này". Câu bỏ qua không tính vào điểm chủ đề.
-- Liên kết **Mở báo cáo buổi trước**.
+- Điểm trung bình lần đầu, lần luyện và chênh lệch, ví dụ "+3,25 tăng", "−0,40 giảm", "0,00 giữ nguyên". Chỉ tính câu đã luyện lại câu gốc.
+- Bảng từng câu: điểm lần đầu, điểm lần luyện, tăng hay giảm. Câu chưa luyện ghi "chưa luyện".
+- Câu tương tự do AI ra có nhãn **Câu tương tự do AI ra**, hiện điểm riêng và không tính vào chênh lệch.
+- **So sánh từng câu** mở trang so sánh: câu trả lời trong buổi và câu trả lời khi luyện đặt cạnh nhau. Buổi luyện nhiều lần thì chọn từng buổi luyện ở đầu trang.
 
-Buổi hoàn chỉnh đầu tiên của một bối cảnh chưa có gì để so. Báo cáo tạm thời (kết thúc sớm hoặc thiếu câu) không được so với buổi khác. Cuối tab có thống kê luyện điểm yếu của bạn, tính trên mọi buổi: số câu đang luyện, đã vững và số lần luyện. Giảng viên của lớp thấy cùng số này.
+Buổi chưa luyện lại thì tab có nút **Luyện cả buổi này**. Buổi không có câu nào trong Luyện điểm yếu thì không có gì để so. Cuối tab có thống kê luyện điểm yếu của bạn, tính trên mọi buổi: số câu đang luyện, đã vững và số lần luyện. Giảng viên của lớp thấy cùng số này.
 
-**Lịch sử & tiến bộ** liệt kê mọi buổi; chọn **Tiếp tục** ở buổi chưa xong. Biểu đồ ở **Tổng quan** vẽ mỗi bối cảnh thành một đường riêng. Trang **So sánh hai buổi** cảnh báo khi hai buổi khác vị trí, cấp độ, ngôn ngữ, loại phỏng vấn hoặc rubric.
+**Lịch sử & tiến bộ** liệt kê mọi buổi; chọn **Tiếp tục** ở buổi chưa xong. Biểu đồ ở **Tổng quan** vẽ mỗi bối cảnh thành một đường riêng.
 
 Câu trả lời đã gửi và lưu thành công được giữ khi AI báo lỗi. Bạn có thể thử lại trong buổi hiện tại. Với bản nháp, chờ thông báo lưu xong trước khi rời trang.
 
@@ -57,7 +57,8 @@ Mở **Luyện điểm yếu** để trả lời lại đúng những câu còn 
 - Bấm **Luyện câu tiếp theo** hoặc **Luyện câu này**, viết câu trả lời rồi bấm **Nộp và chấm điểm**. Bạn xem được điểm, nhận xét và các lần đã luyện.
 - Đạt từ 7 điểm ở câu gốc, hệ thống ra một **câu tương tự** cùng chủ đề. Đạt từ 7 ở câu tương tự thì câu chuyển sang nhóm **Đã vững**; dưới 7 thì quay về câu gốc. Chép lại gợi ý trả lời của AI không đủ để qua câu tương tự.
 - Muốn ôn cả chủ đề: ở **Tổng quan**, mục **Chủ đề điểm thấp nhất**, bấm **Luyện các chủ đề này** (hoặc bấm tên một chủ đề). Trang luyện mở thẳng câu yếu điểm thấp nhất thuộc các chủ đề đó, không tạo buổi mới; **Luyện câu tiếp theo** chỉ đi qua câu cùng chủ đề. Bấm **Luyện mọi chủ đề** để bỏ lọc. Chưa có câu dưới 5 điểm nào thuộc các chủ đề đó thì trang báo và cho tạo buổi tập trung vào chúng.
-- Luyện lại không đổi điểm của buổi phỏng vấn gốc và không đổi phần so sánh ở tab Tiến bộ; chỉ đổi thống kê luyện điểm yếu.
+- Trang có hai chế độ. **Luyện từng câu** là danh sách câu như trên. **Luyện theo buổi** gom câu yếu theo buổi phỏng vấn gốc; bấm **Luyện cả buổi này** để làm lại mọi câu yếu của buổi đó một lượt (ví dụ buổi 10 câu có 4 câu yếu thì luyện đúng 4 câu). Trang mở lần lượt từng câu, mỗi câu AI chấm như luyện lẻ, vẫn theo luật câu tương tự ở trên. Bỏ dở thì bấm **Tiếp tục buổi luyện**; xong hết thì bấm **Xem kết quả buổi luyện**.
+- Luyện lại không đổi điểm của buổi phỏng vấn gốc. Chỉ lần luyện trong buổi luyện điểm yếu mới vào phần so sánh ở tab Tiến bộ; luyện lẻ chỉ đổi thống kê luyện điểm yếu.
 
 ## Khi cần trợ giúp
 
@@ -73,4 +74,4 @@ Phần luyện tập dành cho tài khoản sinh viên. Giảng viên và quản
 
 ## Dành cho giảng viên
 
-Mở **Lớp giảng dạy**, chọn lớp rồi chọn một sinh viên đang thuộc lớp. Trang sinh viên có thống kê **Luyện điểm yếu của sinh viên** (không có nội dung bài luyện lại), biểu đồ **Tiến bộ qua các buổi** tách đường theo vị trí, cấp độ, ngôn ngữ, loại phỏng vấn và rubric, thẻ **Buổi gần nhất so với buổi trước** và danh sách buổi kèm chênh lệch điểm tổng. Chi tiết tiêu chí của buổi khác xem trong báo cáo buổi đó. Lớp đã đóng vẫn xem được. Khi sinh viên đã bị mời khỏi lớp, bạn vẫn mở được báo cáo bài đã nộp nhưng không thấy phần tiến bộ.
+Mở **Lớp giảng dạy**, chọn lớp rồi chọn một sinh viên đang thuộc lớp. Trang sinh viên có thống kê **Luyện điểm yếu của sinh viên** (không có nội dung bài luyện lại), biểu đồ **Tiến bộ qua các buổi** tách đường theo vị trí, cấp độ, ngôn ngữ, loại phỏng vấn và rubric, thẻ **Buổi luyện điểm yếu gần nhất** (điểm lần đầu → lần luyện của từng câu đã luyện) và danh sách buổi. Chi tiết tiêu chí của từng buổi xem trong báo cáo buổi đó. Lớp đã đóng vẫn xem được. Khi sinh viên đã bị mời khỏi lớp, bạn vẫn mở được báo cáo bài đã nộp nhưng không thấy phần tiến bộ.

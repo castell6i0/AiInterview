@@ -39,15 +39,16 @@ public sealed partial class WeakPracticeTests
     }
 
     [Fact]
-    public void PracticeIsForStudentsAndItsOnlyWriteIsProtected()
+    public void PracticeIsForStudentsAndItsWritesAreProtected()
     {
         Assert.Equal(Roles.Student, typeof(PracticeController).GetCustomAttribute<AuthorizeAttribute>()!.Roles);
-        var submit = Assert.Single(typeof(PracticeController).GetMethods(), m => m.GetCustomAttribute<HttpPostAttribute>() is not null);
-        Assert.Equal("Submit", submit.Name);
-        Assert.NotNull(submit.GetCustomAttribute<ValidateAntiForgeryTokenAttribute>());
-        Assert.Equal("practice", RequestProtection.PolicyFor("Practice", "Submit", "POST"));
+        var writes = typeof(PracticeController).GetMethods().Where(m => m.GetCustomAttribute<HttpPostAttribute>() is not null).ToArray();
+        Assert.Equal(["Round", "Submit"], writes.Select(m => m.Name).Order());
+        Assert.All(writes, m => Assert.NotNull(m.GetCustomAttribute<ValidateAntiForgeryTokenAttribute>()));
+        Assert.All(writes, m => Assert.Equal("practice", RequestProtection.PolicyFor("Practice", m.Name, "POST")));
         Assert.True(new RequestProtectionOptions().Policies.ContainsKey("practice"));
         Assert.Equal(262144, new RequestBodyLimitsOptions().Limit("Practice", "Submit"));
+        Assert.Equal(8192, new RequestBodyLimitsOptions().Limit("Practice", "Round"));
     }
 
     [Fact]
@@ -323,7 +324,7 @@ public sealed partial class WeakPracticeTests
         async Task<int> Submit(string answer, int attempt)
         {
             await using var db = sql.Context();
-            return await Practice(db, ai).SubmitAsync(owner.Id, weak, attempt, answer, Ct);
+            return await Practice(db, ai).SubmitAsync(owner.Id, weak, attempt, answer, null, Ct);
         }
         async Task<WeakQuestion> Load()
         {
@@ -382,7 +383,7 @@ public sealed partial class WeakPracticeTests
         Assert.Equal(before, await Snapshot(sql));
 
         await using var verify = sql.Context();
-        var page = await Practice(verify, ai).QuestionAsync(owner.Id, weak, 2, [], Ct);
+        var page = await Practice(verify, ai).QuestionAsync(owner.Id, weak, 2, [], null, Ct);
         Assert.Equal(new decimal?[] { 4.20m, 6.25m, 6.99m, 7m, 6.5m, 7.5m, 8m, 7m }, page.Results.Select(r => r.Before));
         Assert.Equal(2, page.Current!.Attempt.AttemptNumber);
         Assert.Equal((int)(((IAiService)ai).MaximumCallDuration * 2).TotalSeconds, page.TimeoutSeconds);
@@ -400,13 +401,13 @@ public sealed partial class WeakPracticeTests
         foreach (var answer in new[] { null, "", " \r\n\t ", new string('a', 20001) })
         {
             await using var db = sql.Context();
-            await Assert.ThrowsAsync<InvalidOperationException>(() => Practice(db, ai).SubmitAsync(owner.Id, weak, 1, answer, Ct));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => Practice(db, ai).SubmitAsync(owner.Id, weak, 1, answer, null, Ct));
         }
         Assert.Empty(ai.Requests);
         await using (var db = sql.Context()) Assert.Null((await db.WeakQuestions.SingleAsync()).DraftAnswer);
         var longest = string.Concat(Enumerable.Repeat("chữ\r\n", 5000));
         Assert.Equal(25000, longest.Length);
-        await using (var db = sql.Context()) Assert.Equal(1, await Practice(db, ai).SubmitAsync(owner.Id, weak, 1, longest, Ct));
+        await using (var db = sql.Context()) Assert.Equal(1, await Practice(db, ai).SubmitAsync(owner.Id, weak, 1, longest, null, Ct));
         await using var verify = sql.Context();
         Assert.Equal(20000, (await verify.PracticeAttempts.SingleAsync()).Answer.Length);
         Assert.Single(ai.Requests);
@@ -436,14 +437,14 @@ public sealed partial class WeakPracticeTests
         }
 
         var failing = new GradingAi(_ => throw new AiServiceException("system_quota_daily", "Hết lượt"));
-        await using (var db = sql.Context()) await Assert.ThrowsAsync<AiServiceException>(() => Practice(db, failing).SubmitAsync(owner.Id, weak, 1, "Bài lỗi AI", Ct));
+        await using (var db = sql.Context()) await Assert.ThrowsAsync<AiServiceException>(() => Practice(db, failing).SubmitAsync(owner.Id, weak, 1, "Bài lỗi AI", null, Ct));
         await Unchanged(weak, "Bài lỗi AI");
 
         using var cancel = new CancellationTokenSource();
         var hanging = new GradingAi(_ => 6m) { Gate = new() };
         await using (var db = sql.Context())
         {
-            var running = Practice(db, hanging).SubmitAsync(owner.Id, weak, 1, "Bài mất kết nối", cancel.Token);
+            var running = Practice(db, hanging).SubmitAsync(owner.Id, weak, 1, "Bài mất kết nối", null, cancel.Token);
             await hanging.Started.Task.WaitAsync(TimeSpan.FromSeconds(30));
             cancel.Cancel();
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => running);
@@ -452,12 +453,12 @@ public sealed partial class WeakPracticeTests
 
         var ai = new GradingAi(_ => 6m);
         await using (var db = sql.Context())
-            Assert.Equal("consent_required", (await Assert.ThrowsAsync<AiServiceException>(() => Practice(db, ai).SubmitAsync(undecided.Id, waiting, 1, "Bài chờ đồng ý", Ct))).Code);
+            Assert.Equal("consent_required", (await Assert.ThrowsAsync<AiServiceException>(() => Practice(db, ai).SubmitAsync(undecided.Id, waiting, 1, "Bài chờ đồng ý", null, Ct))).Code);
         await Unchanged(waiting, "Bài chờ đồng ý");
         Assert.Empty(ai.Requests);
-        await using (var db = sql.Context()) Assert.Equal("Bài chờ đồng ý", (await Practice(db, ai).QuestionAsync(undecided.Id, waiting, null, [], Ct)).Answer);
+        await using (var db = sql.Context()) Assert.Equal("Bài chờ đồng ý", (await Practice(db, ai).QuestionAsync(undecided.Id, waiting, null, [], null, Ct)).Answer);
 
-        await using (var db = sql.Context()) Assert.Equal(1, await Practice(db, ai).SubmitAsync(owner.Id, weak, 1, "Bài mất kết nối", Ct));
+        await using (var db = sql.Context()) Assert.Equal(1, await Practice(db, ai).SubmitAsync(owner.Id, weak, 1, "Bài mất kết nối", null, Ct));
         var graded = await Load(weak);
         Assert.Null(graded.DraftAnswer);
         Assert.Equal(1, graded.AttemptCount);
@@ -471,7 +472,7 @@ public sealed partial class WeakPracticeTests
         var weak = await AddWeak(sql, owner.Id);
         var ai = new GradingAi(_ => 9m) { FailVariant = true };
         await using (var db = sql.Context())
-            Assert.Equal("invalid_response", (await Assert.ThrowsAsync<AiServiceException>(() => Practice(db, ai).SubmitAsync(owner.Id, weak, 1, "Bài chép đáp án", Ct))).Code);
+            Assert.Equal("invalid_response", (await Assert.ThrowsAsync<AiServiceException>(() => Practice(db, ai).SubmitAsync(owner.Id, weak, 1, "Bài chép đáp án", null, Ct))).Code);
         await using var verify = sql.Context();
         var saved = await verify.WeakQuestions.SingleAsync();
         Assert.Equal((0, WeakQuestionStatus.Practicing, "Bài chép đáp án", (string?)null, (Guid?)null), (saved.AttemptCount, saved.Status, saved.DraftAnswer, saved.VariantQuestion, saved.OperationId));
@@ -488,11 +489,11 @@ public sealed partial class WeakPracticeTests
         async Task<int> Submit(string answer, int attempt)
         {
             await using var db = sql.Context();
-            return await Practice(db, ai).SubmitAsync(owner.Id, weak, attempt, answer, Ct);
+            return await Practice(db, ai).SubmitAsync(owner.Id, weak, attempt, answer, null, Ct);
         }
         var sends = Enumerable.Range(0, 6).Select(_ => Submit("Bài làm", 1)).ToArray();
         await ai.Started.Task.WaitAsync(TimeSpan.FromSeconds(30));
-        await using (var db = sql.Context()) Assert.True((await Practice(db, ai).QuestionAsync(owner.Id, weak, null, [], Ct)).Busy);
+        await using (var db = sql.Context()) Assert.True((await Practice(db, ai).QuestionAsync(owner.Id, weak, null, [], null, Ct)).Busy);
         async Task Rejected()
         {
             while (sends.Count(s => s.IsCompleted) < 5) await Task.WhenAny(sends.Where(s => !s.IsCompleted));
@@ -521,10 +522,10 @@ public sealed partial class WeakPracticeTests
         var weak = await AddWeak(sql, owner.Id);
         var slow = new GradingAi(_ => 9m) { Gate = new(TaskCreationOptions.RunContinuationsAsynchronously) };
         await using var first = sql.Context();
-        var running = Practice(first, slow).SubmitAsync(owner.Id, weak, 1, "Bài cũ", Ct);
+        var running = Practice(first, slow).SubmitAsync(owner.Id, weak, 1, "Bài cũ", null, Ct);
         await slow.Started.Task.WaitAsync(TimeSpan.FromSeconds(30));
         await using (var db = sql.Context()) await db.WeakQuestions.ExecuteUpdateAsync(s => s.SetProperty(w => w.BusyUntil, DateTimeOffset.UtcNow.AddMinutes(-1)));
-        await using (var db = sql.Context()) Assert.Equal(1, await Practice(db, new GradingAi(_ => 6m)).SubmitAsync(owner.Id, weak, 1, "Bài mới", Ct));
+        await using (var db = sql.Context()) Assert.Equal(1, await Practice(db, new GradingAi(_ => 6m)).SubmitAsync(owner.Id, weak, 1, "Bài mới", null, Ct));
         slow.Gate.SetResult();
         await Assert.ThrowsAsync<PracticeBusyException>(() => running);
         await using var verify = sql.Context();
@@ -544,9 +545,9 @@ public sealed partial class WeakPracticeTests
         await using (var db = sql.Context())
         {
             var controller = Controller(new PracticeController(Practice(db, ai), new AiConsentService(db, ai)), other.Id);
-            Assert.IsType<NotFoundResult>(await controller.Question(weak, null, null, Ct));
-            Assert.IsType<NotFoundResult>(await controller.Submit(weak, 1, "Bài của người khác", null, Ct));
-            Assert.IsType<NotFoundResult>(await controller.Submit(weak, 1, "", null, Ct));
+            Assert.IsType<NotFoundResult>(await controller.Question(weak, null, null, null, Ct));
+            Assert.IsType<NotFoundResult>(await controller.Submit(weak, 1, "Bài của người khác", null, null, Ct));
+            Assert.IsType<NotFoundResult>(await controller.Submit(weak, 1, "", null, null, Ct));
             var index = Assert.IsType<PracticeIndexModel>(Assert.IsType<ViewResult>(await controller.Index()).Model);
             Assert.Equal((0, 0, 0), (index.PracticingCount, index.MasteredCount, index.AttemptCount));
             Assert.Null(index.NextId);
@@ -571,7 +572,7 @@ public sealed partial class WeakPracticeTests
             await using var db = sql.Context();
             var controller = Controller(new PracticeController(Practice(db, ai), new AiConsentService(db, ai)), user);
             if (ajax) controller.Request.Headers["X-Requested-With"] = "XMLHttpRequest";
-            return await controller.Submit(id, 1, answer, null, Ct);
+            return await controller.Submit(id, 1, answer, null, null, Ct);
         }
         static void Json(IActionResult result, int status, string message, string? actionUrl = null, string? actionText = null)
         {
@@ -625,21 +626,21 @@ public sealed partial class WeakPracticeTests
         }
         await using var verify = sql.Context();
         var service = Practice(verify, new GradingAi(_ => 1m));
-        var first = await service.IndexAsync(owner.Id, 1, 1, Ct);
+        var first = await service.IndexAsync(owner.Id, 1, 1, 1, false, Ct);
         Assert.Equal((24, 1, 4, 1, 2), (first.PracticingCount, first.MasteredCount, first.AttemptCount, first.Page, first.PageCount));
         Assert.Equal(new[] { "Câu 3", "Câu 2", "Câu 4" }, first.Practicing.Take(3).Select(r => r.Question));
         Assert.Equal(20, first.Practicing.Count);
         Assert.Equal(first.Practicing[0].Id, first.NextId);
         Assert.Equal("Câu 24", Assert.Single(first.Mastered).Question);
-        var last = await service.IndexAsync(owner.Id, 99, 99, Ct);
+        var last = await service.IndexAsync(owner.Id, 99, 99, 1, false, Ct);
         Assert.Equal((2, 1), (last.Page, last.MasteredPage));
         Assert.Equal(new[] { "Câu 23", "Câu 1", "Câu lớp" }, last.Practicing.TakeLast(3).Select(r => r.Question));
         Assert.True(last.Practicing[^2].HasDraft);
         Assert.Equal("PRN231", last.Practicing[^1].ClassName);
         Assert.Null(last.Practicing[^1].SessionDate);
-        Assert.Equal(first.Practicing[1].Id, (await service.QuestionAsync(owner.Id, first.Practicing[0].Id, null, [], Ct)).NextId);
-        Assert.Equal(first.Practicing[0].Id, (await service.QuestionAsync(owner.Id, last.Practicing[^1].Id, null, [], Ct)).NextId);
-        Assert.Equal(first.Practicing[0].Id, (await service.QuestionAsync(owner.Id, first.Mastered[0].Id, null, [], Ct)).NextId);
+        Assert.Equal(first.Practicing[1].Id, (await service.QuestionAsync(owner.Id, first.Practicing[0].Id, null, [], null, Ct)).NextId);
+        Assert.Equal(first.Practicing[0].Id, (await service.QuestionAsync(owner.Id, last.Practicing[^1].Id, null, [], null, Ct)).NextId);
+        Assert.Equal(first.Practicing[0].Id, (await service.QuestionAsync(owner.Id, first.Mastered[0].Id, null, [], null, Ct)).NextId);
     }
 
     [SqlFact]
@@ -674,11 +675,11 @@ public sealed partial class WeakPracticeTests
         var open = Assert.IsType<RedirectToActionResult>(await controller.Topics(" SQL , testing,sql ", Ct));
         Assert.Equal(("Question", (object?)sqlLow.Id, (object?)"SQL,testing"), (open.ActionName, open.RouteValues!["id"], open.RouteValues["topics"]));
         var service = Practice(verify, ai);
-        var page = await service.QuestionAsync(owner.Id, sqlLow.Id, null, ["SQL"], Ct);
+        var page = await service.QuestionAsync(owner.Id, sqlLow.Id, null, ["SQL"], null, Ct);
         Assert.Equal((sqlHigh.Id, "SQL"), (page.NextId, page.TopicQuery));
-        Assert.Equal(sqlLow.Id, (await service.QuestionAsync(owner.Id, sqlHigh.Id, null, ["SQL"], Ct)).NextId);
-        Assert.Equal(docker.Id, (await service.QuestionAsync(owner.Id, sqlHigh.Id, null, [], Ct)).NextId);
-        Assert.Null((await service.QuestionAsync(owner.Id, docker.Id, null, ["Docker"], Ct)).NextId);
+        Assert.Equal(sqlLow.Id, (await service.QuestionAsync(owner.Id, sqlHigh.Id, null, ["SQL"], null, Ct)).NextId);
+        Assert.Equal(docker.Id, (await service.QuestionAsync(owner.Id, sqlHigh.Id, null, [], null, Ct)).NextId);
+        Assert.Null((await service.QuestionAsync(owner.Id, docker.Id, null, ["Docker"], null, Ct)).NextId);
         Assert.Equal(git.Id, Assert.IsType<RedirectToActionResult>(await controller.Topics("Git", Ct)).RouteValues!["id"]);
         var none = Assert.IsType<RedirectToActionResult>(await controller.Topics("Kubernetes", Ct));
         Assert.Equal(("Index", "Kubernetes"), (none.ActionName, controller.TempData["PracticeTopics"]));

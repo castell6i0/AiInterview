@@ -780,6 +780,9 @@ namespace AiInterview.Infrastructure.Persistence.Migrations
                         .HasPrecision(5, 2)
                         .HasColumnType("decimal(5,2)");
 
+                    b.Property<int?>("PracticeRoundId")
+                        .HasColumnType("int");
+
                     b.Property<string>("ResultJson")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
@@ -791,6 +794,8 @@ namespace AiInterview.Infrastructure.Persistence.Migrations
                         .HasColumnType("int");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("PracticeRoundId");
 
                     b.HasIndex("WeakQuestionId", "AttemptNumber")
                         .IsUnique();
@@ -807,6 +812,27 @@ namespace AiInterview.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("CK_PracticeAttempts_VariantQuestion_Length", "[VariantQuestion] IS NULL OR DATALENGTH([VariantQuestion]) <= 10000");
                         });
+                });
+
+            modelBuilder.Entity("AiInterview.Domain.Entities.PracticeRound", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("SessionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SessionId", "CreatedAt");
+
+                    b.ToTable("PracticeRounds");
                 });
 
             modelBuilder.Entity("AiInterview.Domain.Entities.QuestionBank", b =>
@@ -1696,13 +1722,31 @@ namespace AiInterview.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("AiInterview.Domain.Entities.PracticeAttempt", b =>
                 {
+                    b.HasOne("AiInterview.Domain.Entities.PracticeRound", "PracticeRound")
+                        .WithMany("Attempts")
+                        .HasForeignKey("PracticeRoundId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
                     b.HasOne("AiInterview.Domain.Entities.WeakQuestion", "WeakQuestion")
                         .WithMany("Attempts")
                         .HasForeignKey("WeakQuestionId")
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
 
+                    b.Navigation("PracticeRound");
+
                     b.Navigation("WeakQuestion");
+                });
+
+            modelBuilder.Entity("AiInterview.Domain.Entities.PracticeRound", b =>
+                {
+                    b.HasOne("AiInterview.Domain.Entities.InterviewSession", "Session")
+                        .WithMany()
+                        .HasForeignKey("SessionId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Session");
                 });
 
             modelBuilder.Entity("AiInterview.Domain.Entities.QuestionBank", b =>
@@ -1909,6 +1953,11 @@ namespace AiInterview.Infrastructure.Persistence.Migrations
                     b.Navigation("DeliveryMetric");
 
                     b.Navigation("Evaluation");
+                });
+
+            modelBuilder.Entity("AiInterview.Domain.Entities.PracticeRound", b =>
+                {
+                    b.Navigation("Attempts");
                 });
 
             modelBuilder.Entity("AiInterview.Domain.Entities.QuestionBank", b =>

@@ -75,7 +75,7 @@ Kỳ vọng hợp lý của màn so CV/JD là nhận ra bằng chứng về .NET
 | 3 phút | Hoàn thành buổi → Xem báo cáo | Điểm có trọng số, bằng chứng, viết lại, verdict, readiness và kế hoạch |
 | 3 phút | Phỏng vấn theo CV → chọn CV demo → Vào phòng phỏng vấn | Mỗi câu bám một mục trong CV, có ô "Hỏi từ CV"; giảng viên không thấy ô này |
 | 3 phút | Luyện điểm yếu → Luyện câu tiếp theo → Nộp và chấm điểm | Câu dưới 5 điểm tự vào danh sách; đạt từ 7 ở câu gốc thì trả lời thêm một câu tương tự, đạt cả câu đó là "Đã vững"; luyện lại không đổi điểm buổi gốc |
-| 2 phút | Báo cáo buổi thứ hai cùng bối cảnh → tab Tiến bộ | So với buổi hoàn chỉnh liền trước: điểm tổng, năm tiêu chí, từng chủ đề, thống kê câu yếu |
+| 2 phút | Luyện điểm yếu → Luyện theo buổi → Luyện cả buổi này → báo cáo buổi gốc, tab Tiến bộ | So buổi gốc với buổi luyện trên đúng các câu đã luyện: điểm lần đầu → lần luyện, câu tương tự có nhãn riêng, thống kê câu yếu |
 | 2 phút | Tổng quan → Lịch sử → Timeline → so sánh khi đã có 2 buổi | Heatmap/gợi ý dựa trên các buổi hoàn chỉnh; buổi thiếu dữ liệu được ghi rõ |
 | 3 phút | Giảng viên → tạo lớp/giao bài → sinh viên tham gia → xem dashboard và CSV | Chia sẻ theo lớp và quyền của giảng viên; bài nộp kiểm tra đúng cấu hình |
 | 2 phút | Admin → câu hỏi/tag → rubric | Ngân hàng câu hỏi có thể mở rộng; rubric mới không sửa lịch sử |
@@ -108,7 +108,7 @@ Thử ngắt nghỉ hơn 2 giây và dùng một từ đệm tự nhiên để q
 2. Tạo bài **Luyện Backend .NET Intern**, hạn nộp trong tương lai theo UTC+7, tiếng Việt, kỹ thuật, 5 câu.
 3. Đăng nhập sinh viên, vào Lớp của tôi, nhập mã và xác nhận quyền xem lịch sử của giảng viên.
 4. Mở bài tập, tạo buổi từ bài tập để lấy đúng cấu hình và rubric. Hoàn thành đầy đủ rồi quay lại trang bài tập để nộp. Buổi luyện kết thúc sớm/đã nộp/nằm trước ngày giao sẽ không hợp lệ.
-5. Giảng viên mở sinh viên trong lớp: xem thống kê luyện điểm yếu, biểu đồ tiến bộ tách theo bối cảnh, thẻ **Buổi gần nhất so với buổi trước**; mở báo cáo, để lại nhận xét, xuất CSV. Giảng viên không thấy nội dung bài luyện lại. Sinh viên mở báo cáo để thấy nhận xét.
+5. Giảng viên mở sinh viên trong lớp: xem thống kê luyện điểm yếu, biểu đồ tiến bộ tách theo bối cảnh, thẻ **Buổi luyện điểm yếu gần nhất**; mở báo cáo, để lại nhận xét, xuất CSV. Giảng viên không thấy nội dung bài luyện lại. Sinh viên mở báo cáo để thấy nhận xét.
 6. Nếu muốn demo nộp trễ, dùng bài tập thử phù hợp quy định ứng dụng và thực hiện sau hạn; không sửa giờ hệ thống hoặc database để tạo bằng chứng giả.
 
 ### Admin và code

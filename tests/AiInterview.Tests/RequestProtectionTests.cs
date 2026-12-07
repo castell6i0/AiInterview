@@ -28,7 +28,7 @@ public sealed class RequestProtectionTests
         new[] { "Interviews", "Cv", "session-create" },
         new[] { "Profile", "Upload", "upload-cv" }, new[] { "Profile", "AnalyzeCv", "ai-analysis" },
         new[] { "Profile", "CompareGap", "ai-analysis" }, new[] { "Classes", "Join", "class-join" },
-        new[] { "Practice", "Submit", "practice" }, new[] { "AiConsent", "Index", "ai-consent" },
+        new[] { "Practice", "Submit", "practice" }, new[] { "Practice", "Round", "practice" }, new[] { "AiConsent", "Index", "ai-consent" },
         new[] { "Admin", "EditUser", "admin-write" }, new[] { "Lecturer", "Comment", "admin-write" }
     }.Select(x => x.Cast<object>().ToArray());
 
@@ -124,6 +124,7 @@ public sealed class RequestProtectionTests
     [InlineData("Profile", "Upload", 6291456)]
     [InlineData("Profile", "Save", 32768)]
     [InlineData("Practice", "Submit", 262144)]
+    [InlineData("Practice", "Round", 8192)]
     [InlineData("AiConsent", "Index", 8192)]
     public async Task OversizedKnownOrChunkedBodyIsRejectedBeforeAction(string controller, string action, int bytes)
     {

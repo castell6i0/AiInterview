@@ -83,6 +83,7 @@ Không commit, push. Không đọc, in secret (`user-secrets`, `appsettings.Loca
 - [x] QA: ĐẠT CÓ ĐIỀU KIỆN. N2, N6, N7 Dev đã sửa (PM chạy lại: 417 test .NET gồm SQL, 57 test JS, quét secret đạt). N3, N5 PM đã ghi ở đây. N4: dòng PM sửa được Dev smoke lại.
 - [x] Sửa sau review của PM (05/12/2026), 4 lỗi: cổng email chỉ áp cho tài khoản tự đăng ký; nút "Luyện các chủ đề này" ở Tổng quan và luật focusSkills; câu tương tự trước khi "Đã vững"; prompt CV hỏi vai trò, quyết định, kết quả của chính sinh viên và cụm `cvKeyword` phải có trong CV gốc. PM chạy: 424 test .NET gồm SQL, 57 test JS, không còn thay đổi model, quét secret đạt (330 file). Chưa qua Tester/QA mới.
 - [x] Đổi theo yêu cầu chủ dự án (05/12/2026, lần 2): trang CV bỏ chọn vị trí (vị trí ẩn "Theo CV"); nút "Luyện các chủ đề này" và tên chủ đề ở Tổng quan mở thẳng câu yếu thuộc chủ đề đó (`/Practice/Topics`), không tạo buổi. PM chạy: 425 test .NET gồm SQL, 57 test JS, quét secret đạt.
+- [x] Đổi lần 3 (07/12/2026): `/Practice` thêm chế độ "Luyện theo buổi" và buổi luyện điểm yếu (`PracticeRounds`, migration `AddPracticeRound`); Tiến bộ đổi Q8 thành so buổi gốc với buổi luyện trên đúng câu đã luyện, câu tương tự không tính. PM chạy: 425 test .NET gồm SQL, 57 test JS, quét secret đạt.
 
 ### Điều kiện và phần chưa kiểm live
 
