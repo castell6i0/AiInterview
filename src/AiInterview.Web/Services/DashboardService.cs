@@ -54,6 +54,7 @@ public sealed class DashboardService(AppDbContext db)
         }
         model.PracticingCount = await db.WeakQuestions.CountAsync(x => x.StudentId == user && x.Status == WeakQuestionStatus.Practicing, ct);
         model.MasteredCount = await db.WeakQuestions.CountAsync(x => x.StudentId == user && x.Status == WeakQuestionStatus.Mastered, ct);
+        model.NextWeakId = await WeakPracticeService.Ordered(db, user, WeakQuestionStatus.Practicing).Select(x => (int?)x.Id).FirstOrDefaultAsync(ct);
         return model;
     }
 

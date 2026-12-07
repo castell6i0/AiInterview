@@ -1,5 +1,5 @@
 @model DashboardModel
-@{ ViewData["Title"] = "Góc luyện tập"; var resume = Model.Recent.FirstOrDefault(s => s.Status != SessionStatus.Completed); var average = Ui.Score(Model.AverageScore); var hasDelivery = Model.Progress.Any(x => x.WordCount.HasValue); var weak = Model.Skills.Take(3).ToList(); var hasMore = Model.Skills.Count > weak.Count || Model.Recommendations.Count > 0; var total = Math.Max(Model.TotalSessions, 1);
+@{ ViewData["Title"] = "Góc luyện tập"; var resume = Model.Recent.FirstOrDefault(s => s.Status != SessionStatus.Completed); var average = Ui.Score(Model.AverageScore); var hasDelivery = Model.Progress.Any(x => x.WordCount.HasValue); var weak = Model.Skills.Take(3).ToList(); var hasMore = Model.Skills.Count > weak.Count || Model.Recommendations.Count > 0; var total = Math.Max(Model.TotalSessions, 1); var contexts = Model.Progress.Select((p, i) => (p, i)).GroupBy(x => x.p.Context).Select(g => (Key: g.Key, Label: g.Last().p.Position, Count: g.Count(), Last: g.Last().i)).OrderByDescending(x => x.Last).ToList();
    string Ratio(decimal value) => Math.Clamp(value, 0, 1).ToString("0.###", System.Globalization.CultureInfo.InvariantCulture); }
 <div class="page-heading"><div><h1>Góc luyện tập</h1></div>
     <form asp-action="Index" method="get" class="dash-filter" aria-label="Lọc theo bối cảnh luyện">
@@ -66,51 +66,60 @@
 
 <section class="bento-card bento-full bento-chart" aria-labelledby="chartHeading">
     <div class="bento-head"><h2 id="chartHeading">Tiến bộ</h2>
-        @if (hasDelivery) {
-            <fieldset class="seg"><legend class="visually-hidden">Biểu đồ hiển thị</legend><input type="radio" name="chartView" id="viewScore" checked /><label for="viewScore">Điểm</label><input type="radio" name="chartView" id="viewDelivery" /><label for="viewDelivery">Cách nói</label></fieldset>
-        }
+        <div class="chart-tools">
+            @if (contexts.Count > 1) {
+                <label for="chartContext" class="visually-hidden">Bối cảnh của biểu đồ</label>
+                <select id="chartContext" class="form-select form-select-sm">@foreach (var context in contexts) { <option value="@context.Key" selected="@(context.Key == Model.Progress[^1].Context)">@context.Label · @context.Count buổi</option> }</select>
+            }
+            @if (hasDelivery) {
+                <fieldset class="seg"><legend class="visually-hidden">Biểu đồ hiển thị</legend><input type="radio" name="chartView" id="viewScore" checked /><label for="viewScore">Điểm</label><input type="radio" name="chartView" id="viewDelivery" /><label for="viewDelivery">Cách nói</label></fieldset>
+            }
+        </div>
     </div>
+    @if (Model.Progress.Count == 0) {
+        <div class="chart-empty"><p class="mb-0">Chưa có buổi đầy đủ để vẽ biểu đồ. Trả lời đủ mọi câu chính và tạo báo cáo cho một buổi.</p></div>
+    }
+    else {
     <div class="chart-view" data-view="score">
-        <h3 class="h6">Điểm qua từng buổi</h3>
-        <p class="text-muted small">Tối đa 100 buổi đầy đủ gần nhất. Mỗi đường là một bối cảnh: vị trí, cấp độ, ngôn ngữ, loại phỏng vấn và rubric.</p>
-        @if (Model.Progress.Count == 0) {
-            <div class="chart-empty"><p class="mb-0">Chưa có buổi đầy đủ để vẽ biểu đồ. Trả lời đủ mọi câu chính và tạo báo cáo cho một buổi.</p></div>
-        }
-        else {
-            <div class="chart-box" style="height:280px"><canvas id="scoreChart" aria-label="Biểu đồ điểm nội dung theo ngày, thang 0 đến 10" role="img"></canvas></div>
-            <details class="mt-3"><summary>Xem bảng số liệu</summary><div class="table-responsive mt-2"><table class="table table-sm"><thead><tr><th>Ngày (UTC+7)</th><th>Bối cảnh</th><th class="num">Điểm /10</th><th>Mức</th></tr></thead><tbody>@foreach (var point in Model.Progress) { var band = Ui.Score(point.Score); <tr><td><a asp-controller="Interviews" asp-action="Report" asp-route-id="@point.Id">@point.Date</a></td><td>@point.Position</td><td class="num">@point.Score.ToString("0.00")</td><td class="score-@band.Band">@band.Label</td></tr> }</tbody></table></div></details>
-        }
+        <p class="trend" id="scoreTrend" aria-live="polite"></p>
+        <p class="text-muted small">Điểm các buổi đầy đủ trong cùng bối cảnh: vị trí, cấp độ, ngôn ngữ, loại phỏng vấn và rubric.</p>
+        <div class="chart-box" style="height:260px"><canvas id="scoreChart" aria-label="Biểu đồ điểm nội dung theo ngày của bối cảnh đang chọn, thang 0 đến 10" role="img"></canvas></div>
+        <details class="mt-3"><summary>Xem bảng số liệu</summary><div class="table-responsive mt-2"><table class="table table-sm"><thead><tr><th>Ngày (UTC+7)</th><th>Bối cảnh</th><th class="num">Điểm /10</th><th>Mức</th></tr></thead><tbody>@foreach (var point in Model.Progress) { var band = Ui.Score(point.Score); <tr><td><a asp-controller="Interviews" asp-action="Report" asp-route-id="@point.Id">@point.Date</a></td><td>@point.Position</td><td class="num">@point.Score.ToString("0.00")</td><td class="score-@band.Band">@band.Label</td></tr> }</tbody></table></div></details>
     </div>
+    }
     @if (hasDelivery) {
-    <div class="chart-view" data-view="delivery"><div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2"><h3 class="h6 mb-0">Cách nói & độ dài câu trả lời</h3><div><label for="deliveryMetric" class="visually-hidden">Chỉ số cách nói</label><select id="deliveryMetric" class="form-select form-select-sm"><option value="wordsPerMinute">Tốc độ — từ/phút</option><option value="thinkingSeconds">Thời gian suy nghĩ — giây</option><option value="fillerCount">Từ đệm — trung bình/câu</option><option value="longPauseCount">Dừng dài — trung bình/câu</option><option value="wordCount">Độ dài — từ/câu</option></select></div></div><p class="text-muted small">Ước tính từ transcript; không tính vào điểm nội dung.</p><div class="chart-box" style="height:280px"><canvas id="deliveryChart" role="img" aria-label="Biểu đồ xu hướng chỉ số cách nói theo ngày"></canvas></div>
+    <div class="chart-view" data-view="delivery"><div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2"><h3 class="h6 mb-0">Cách nói & độ dài câu trả lời</h3><div><label for="deliveryMetric" class="visually-hidden">Chỉ số cách nói</label><select id="deliveryMetric" class="form-select form-select-sm"><option value="wordsPerMinute">Tốc độ — từ/phút</option><option value="thinkingSeconds">Thời gian suy nghĩ — giây</option><option value="fillerCount">Từ đệm — trung bình/câu</option><option value="longPauseCount">Dừng dài — trung bình/câu</option><option value="wordCount">Độ dài — từ/câu</option></select></div></div><p class="text-muted small">Ước tính từ transcript; không tính vào điểm nội dung.</p><div class="chart-box" style="height:260px"><canvas id="deliveryChart" role="img" aria-label="Biểu đồ xu hướng chỉ số cách nói theo ngày của bối cảnh đang chọn"></canvas></div>
         <details class="mt-3"><summary>Xem bảng số liệu</summary><div class="table-responsive mt-2"><table class="table table-sm"><thead><tr><th>Ngày (UTC+7)</th><th>Bối cảnh</th><th class="num">Từ/phút</th><th class="num">Nghĩ (giây)</th><th class="num">Từ đệm/câu</th><th class="num">Dừng dài/câu</th><th class="num">Từ/câu</th></tr></thead><tbody>@foreach (var point in Model.Progress) { <tr><td>@point.Date</td><td>@point.Position</td><td class="num">@(point.WordsPerMinute?.ToString("0.0") ?? "—")</td><td class="num">@(point.ThinkingSeconds?.ToString("0.0") ?? "—")</td><td class="num">@(point.FillerCount?.ToString("0.0") ?? "—")</td><td class="num">@(point.LongPauseCount?.ToString("0.0") ?? "—")</td><td class="num">@(point.WordCount?.ToString("0") ?? "—")</td></tr> }</tbody></table></div></details>
     </div>
     }
 </section>
 
-@* 3 · Kỹ năng: ba chủ đề yếu nhất cạnh lối vào trang luyện điểm yếu; bản đồ đầy đủ thu gọn bên dưới. *@
-<section id="practice" class="bento-card bento-span2" aria-labelledby="practiceHeading">
-    <div class="bento-head"><h2 id="practiceHeading">Chủ đề điểm thấp nhất</h2>@if (Model.Skills.Count > 0) { <span class="small text-muted">@Model.Skills.Count chủ đề đã chấm</span> }</div>
-    @if (weak.Count == 0) {
-        <p class="text-muted mb-0">Hoàn thành và tạo báo cáo cho một buổi để thấy điểm theo chủ đề.</p>
-    } else {
-        <h3 class="h6">Ưu tiên ôn</h3>
-        <ul class="capsule-bars">@foreach (var skill in weak) { var band = Ui.Score(skill.Score); <li class="score-@band.Band" title="@skill.Skill"><span class="score-value">@skill.Score.ToString("0.0")</span><span class="capsule" style="--v:@Ratio(skill.Score / 10)"><i></i></span><a asp-controller="Practice" asp-action="Topics" asp-route-topics="@skill.Skill" class="skill-name">@skill.Skill</a><span class="skill-meta">@band.Label · @skill.AnswerCount lượt</span></li> }</ul>
-        <p class="small text-muted mt-3 mb-0">Mỗi chủ đề: dành 20 phút @(weak[0].Score < 5 ? "ôn khái niệm cốt lõi, viết hai ví dụ đúng và một lỗi thường gặp" : "bổ sung trường hợp biên và đánh đổi cho một ví dụ trong dự án của bạn"), rồi trả lời lại một câu trong 2 phút và so với phản hồi trước.</p>
-        <a asp-controller="Practice" asp-action="Topics" asp-route-topics="@string.Join(",", weak.Select(x => x.Skill))" class="btn btn-secondary mt-3">Luyện các chủ đề này</a>
-    }
-</section>
-<section class="bento-card bento-span2 bento-practice" aria-labelledby="weakQuestionsHeading">
-    <h2 id="weakQuestionsHeading" class="bento-title">Luyện điểm yếu</h2>
-    @if (Model.PracticingCount + Model.MasteredCount == 0) {
-        <p class="text-muted mb-0">Câu dưới 5 điểm sẽ tự vào đây sau khi chấm.</p>
-    } else {
-        <p class="mb-2"><span class="kpi-value">@Model.PracticingCount</span> <span class="kpi-unit">câu đang luyện</span></p>
-        @if (Model.PracticingCount == 0) { <p>Không còn câu nào đang luyện.</p> }
-        @if (Model.MasteredCount > 0) { <p class="mb-2">@Model.MasteredCount câu đã vững</p> }
-        <p class="kpi-hint small text-muted">Tính trên mọi vị trí và cấp độ.</p>
-        <a href="/Practice" class="btn btn-secondary w-100">Mở Luyện điểm yếu</a>
-    }
+@* 3 · Luyện điểm yếu: một lối vào duy nhất; chủ đề điểm thấp nhất dẫn vào câu yếu của chủ đề đó. *@
+<section id="practice" class="bento-card bento-full weak-card" aria-labelledby="practiceHeading">
+    <div>
+        <h2 id="practiceHeading" class="bento-title">Luyện điểm yếu</h2>
+        @if (Model.PracticingCount + Model.MasteredCount == 0) {
+            <p class="text-muted mb-0">Câu dưới 5 điểm sẽ tự vào đây sau khi chấm. Bạn trả lời lại đúng các câu đó, không cần tạo buổi mới.</p>
+        } else {
+            <p class="weak-count"><span class="kpi-value">@Model.PracticingCount</span><span class="kpi-unit">câu đang luyện</span>@if (Model.MasteredCount > 0) { <span class="kpi-unit">· @Model.MasteredCount câu đã vững</span> }</p>
+            <p class="text-muted small mb-0">@(Model.PracticingCount == 0 ? "Không còn câu nào đang luyện." : "Câu dưới 5 điểm tự vào đây. Đạt từ 7 ở câu gốc rồi ở câu tương tự thì câu chuyển sang Đã vững.") Tính trên mọi vị trí và cấp độ.</p>
+            <div class="weak-actions">
+                @if (Model.NextWeakId is int next) { <a asp-controller="Practice" asp-action="Question" asp-route-id="@next" class="btn btn-secondary">Luyện câu yếu nhất <span class="btn-arrow" aria-hidden="true">→</span></a> }
+                <a asp-controller="Practice" asp-action="Index" asp-route-mode="session" class="bento-link">Luyện theo buổi</a>
+                <a asp-controller="Practice" asp-action="Index" class="bento-link">Xem mọi câu</a>
+            </div>
+        }
+    </div>
+    <div>
+        <div class="bento-head"><h3 class="h6 mb-0">Chủ đề điểm thấp nhất</h3>@if (Model.Skills.Count > 0) { <span class="small text-muted">@Model.Skills.Count chủ đề đã chấm</span> }</div>
+        @if (weak.Count == 0) {
+            <p class="text-muted small mb-0">Hoàn thành và tạo báo cáo cho một buổi để thấy điểm theo chủ đề.</p>
+        } else {
+            <ul class="topic-bars">@foreach (var skill in weak) { var band = Ui.Score(skill.Score);
+                <li><a asp-controller="Practice" asp-action="Topics" asp-route-topics="@skill.Skill" class="topic-name" title="Luyện câu yếu thuộc @skill.Skill">@skill.Skill</a><span class="topic-meta">@skill.AnswerCount lượt</span><strong class="topic-score score-@band.Band">@skill.Score.ToString("0.0")</strong><span class="meter score-@band.Band" style="--v:@Ratio(skill.Score / 10)"><i></i></span></li> }</ul>
+            <a asp-controller="Practice" asp-action="Topics" asp-route-topics="@string.Join(",", weak.Select(x => x.Skill))" class="bento-link mt-3">Luyện câu yếu của @weak.Count chủ đề này <span class="btn-arrow" aria-hidden="true">→</span></a>
+        }
+    </div>
 </section>
 @if (hasMore) {
 <div class="bento-card bento-full">
@@ -133,20 +142,48 @@
     (() => {
         if (typeof Chart === 'undefined' || !window.ChartTheme) return;
         const points = JSON.parse(document.getElementById('progressData').textContent);
-        const contexts = [...new Set(points.map(p => p.context))];
-        const datasets = metric => contexts.map((context, index) => ({ label: points.find(p => p.context === context).position, data: points.map(p => p.context === context ? p[metric] : null), tension: .2, spanGaps: true, ...ChartTheme.series(index) }));
-        const xAxis = { title: { display: true, text: 'Ngày (UTC+7)' } };
-        const legend = { display: contexts.length > 1, position: 'bottom' };
-        const score = document.getElementById('scoreChart');
-        if (score) new Chart(score, { type: 'line', data: { labels: points.map(p => p.date), datasets: datasets('score') }, options: { maintainAspectRatio: false, scales: { x: xAxis, y: { min: 0, max: 10, ticks: { stepSize: 2 }, title: { display: true, text: 'Điểm nội dung (/10)' } } }, plugins: { legend } } });
-        const delivery = document.getElementById('deliveryChart');
-        if (delivery) {
-            const select = document.getElementById('deliveryMetric');
-            select.value = points.some(p => p.wordsPerMinute !== null) ? 'wordsPerMinute' : 'wordCount';
-            const yTitle = () => select.options[select.selectedIndex].text;
-            const chart = new Chart(delivery, { type: 'line', data: { labels: points.map(p => p.date), datasets: datasets(select.value) }, options: { maintainAspectRatio: false, scales: { x: xAxis, y: { beginAtZero: true, title: { display: true, text: yTitle() } } }, plugins: { legend } } });
-            select.addEventListener('change', event => { chart.data.datasets = datasets(event.target.value); chart.options.scales.y.title.text = yTitle(); chart.update(); });
-        }
+        if (points.length === 0) return;
+        const picker = document.getElementById('chartContext');
+        const metric = document.getElementById('deliveryMetric');
+        const trend = document.getElementById('scoreTrend');
+        const number = new Intl.NumberFormat('vi-VN', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+        const signed = value => (value > 0 ? '+' : value < 0 ? '−' : '') + number.format(Math.abs(value));
+        const shown = () => points.filter(p => p.context === (picker?.value ?? points[points.length - 1].context));
+        const accent = () => ChartTheme.token('--accent');
+        const area = ({ chart }) => {
+            if (!chart.chartArea) return 'transparent';
+            const fill = chart.ctx.createLinearGradient(0, chart.chartArea.top, 0, chart.chartArea.bottom);
+            fill.addColorStop(0, accent() + '59');
+            fill.addColorStop(1, accent() + '00');
+            return fill;
+        };
+        const chart = (canvas, y, label) => canvas && new Chart(canvas, {
+            type: 'line',
+            data: { labels: [], datasets: [{ data: [], fill: 'origin', tension: .35, spanGaps: true, backgroundColor: area, borderColor: accent(), borderWidth: 2.5, pointRadius: 4, pointHoverRadius: 6, pointBorderWidth: 2, pointBackgroundColor: ChartTheme.token('--surface-1'), pointBorderColor: accent() }] },
+            options: { maintainAspectRatio: false, layout: { padding: { top: 8, right: 12 } }, scales: { x: { grid: { display: false } }, y: { ...y, border: { display: false } } }, plugins: { legend: { display: false }, tooltip: { displayColors: false, callbacks: { title: items => { const p = shown()[items[0].dataIndex]; return `${p.date} · ${p.position}`; }, label: item => label(item.parsed.y) } } } }
+        });
+        const score = chart(document.getElementById('scoreChart'), { min: 0, max: 10, ticks: { stepSize: 5 } }, value => `Điểm ${number.format(value)}/10`);
+        const delivery = chart(document.getElementById('deliveryChart'), { beginAtZero: true }, value => `${metric.options[metric.selectedIndex].text}: ${number.format(value)}`);
+        if (metric) metric.value = points.some(p => p.wordsPerMinute !== null) ? 'wordsPerMinute' : 'wordCount';
+        const span = (className, text, hidden) => Object.assign(document.createElement('span'), { className, textContent: text, ariaHidden: hidden ? 'true' : null });
+        const render = () => {
+            const list = shown(), labels = list.map(p => p.date.slice(0, 5));
+            const first = list[0].score, last = list[list.length - 1].score, delta = Math.round((last - first) * 100) / 100;
+            trend.replaceChildren(...(list.length < 2
+                ? [span('trend-now', number.format(last)), span('trend-note', 'Mới có một buổi trong bối cảnh này. Làm thêm buổi cùng bối cảnh để thấy tiến bộ.')]
+                : [span('trend-from', number.format(first)), span('trend-arrow', '→', true), span('visually-hidden', ' đến '), span('trend-now', number.format(last)), span(`trend-delta${delta > 0 ? ' is-up' : delta < 0 ? ' is-down' : ''}`, signed(delta)), span('trend-note', `so với buổi đầu · ${list.length} buổi`)]));
+            score.data.labels = labels;
+            score.data.datasets[0].data = list.map(p => p.score);
+            score.update();
+            if (delivery) {
+                delivery.data.labels = labels;
+                delivery.data.datasets[0].data = list.map(p => p[metric.value]);
+                delivery.update();
+            }
+        };
+        picker?.addEventListener('change', render);
+        metric?.addEventListener('change', render);
+        render();
     })();
     </script>
 }

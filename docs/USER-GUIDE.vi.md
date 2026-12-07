@@ -45,7 +45,7 @@ Tab **Tiến bộ** so buổi này với **buổi luyện điểm yếu** của 
 
 Buổi chưa luyện lại thì tab có nút **Luyện cả buổi này**. Buổi không có câu nào trong Luyện điểm yếu thì không có gì để so. Cuối tab có thống kê luyện điểm yếu của bạn, tính trên mọi buổi: số câu đang luyện, đã vững và số lần luyện. Giảng viên của lớp thấy cùng số này.
 
-**Lịch sử & tiến bộ** liệt kê mọi buổi; chọn **Tiếp tục** ở buổi chưa xong. Biểu đồ ở **Tổng quan** vẽ mỗi bối cảnh thành một đường riêng.
+**Lịch sử & tiến bộ** liệt kê mọi buổi; chọn **Tiếp tục** ở buổi chưa xong. Khối **Tiến bộ** ở **Tổng quan** vẽ một bối cảnh mỗi lần (cùng vị trí, cấp độ, ngôn ngữ, loại phỏng vấn và rubric); chọn bối cảnh ở ô bên phải tiêu đề. Số lớn phía trên cho biết điểm buổi đầu → buổi mới nhất và chênh lệch.
 
 Câu trả lời đã gửi và lưu thành công được giữ khi AI báo lỗi. Bạn có thể thử lại trong buổi hiện tại. Với bản nháp, chờ thông báo lưu xong trước khi rời trang.
 
@@ -56,7 +56,7 @@ Mở **Luyện điểm yếu** để trả lời lại đúng những câu còn 
 - Câu dưới 5 điểm tự vào danh sách sau khi chấm. Câu từ 5 điểm trở lên: mở **Xem lại buổi** và tick **Cần luyện thêm**.
 - Bấm **Luyện câu tiếp theo** hoặc **Luyện câu này**, viết câu trả lời rồi bấm **Nộp và chấm điểm**. Bạn xem được điểm, nhận xét và các lần đã luyện.
 - Đạt từ 7 điểm ở câu gốc, hệ thống ra một **câu tương tự** cùng chủ đề. Đạt từ 7 ở câu tương tự thì câu chuyển sang nhóm **Đã vững**; dưới 7 thì quay về câu gốc. Chép lại gợi ý trả lời của AI không đủ để qua câu tương tự.
-- Muốn ôn cả chủ đề: ở **Tổng quan**, mục **Chủ đề điểm thấp nhất**, bấm **Luyện các chủ đề này** (hoặc bấm tên một chủ đề). Trang luyện mở thẳng câu yếu điểm thấp nhất thuộc các chủ đề đó, không tạo buổi mới; **Luyện câu tiếp theo** chỉ đi qua câu cùng chủ đề. Bấm **Luyện mọi chủ đề** để bỏ lọc. Chưa có câu dưới 5 điểm nào thuộc các chủ đề đó thì trang báo và cho tạo buổi tập trung vào chúng.
+- Ở **Tổng quan**, khối **Luyện điểm yếu** có nút **Luyện câu yếu nhất** (mở thẳng câu điểm thấp nhất) và ba **chủ đề điểm thấp nhất**. Muốn ôn cả chủ đề: bấm tên một chủ đề hoặc **Luyện câu yếu của 3 chủ đề này**. Trang luyện mở thẳng câu yếu điểm thấp nhất thuộc các chủ đề đó, không tạo buổi mới; **Luyện câu tiếp theo** chỉ đi qua câu cùng chủ đề. Bấm **Luyện mọi chủ đề** để bỏ lọc. Chưa có câu dưới 5 điểm nào thuộc các chủ đề đó thì trang báo và cho tạo buổi tập trung vào chúng.
 - Trang có hai chế độ. **Luyện từng câu** là danh sách câu như trên. **Luyện theo buổi** gom câu yếu theo buổi phỏng vấn gốc; bấm **Luyện cả buổi này** để làm lại mọi câu yếu của buổi đó một lượt (ví dụ buổi 10 câu có 4 câu yếu thì luyện đúng 4 câu). Trang mở lần lượt từng câu, mỗi câu AI chấm như luyện lẻ, vẫn theo luật câu tương tự ở trên. Bỏ dở thì bấm **Tiếp tục buổi luyện**; xong hết thì bấm **Xem kết quả buổi luyện**.
 - Luyện lại không đổi điểm của buổi phỏng vấn gốc. Chỉ lần luyện trong buổi luyện điểm yếu mới vào phần so sánh ở tab Tiến bộ; luyện lẻ chỉ đổi thống kê luyện điểm yếu.
 

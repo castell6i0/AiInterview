@@ -14,10 +14,7 @@
 </div>
 <partial name="_AiNotice" model="Model.Ai" />
 <p class="help-text mt-0 mb-4">Câu dưới 5 điểm tự vào đây sau khi chấm. Đạt từ 7 điểm ở câu gốc thì AI ra một câu tương tự cùng chủ đề; đạt từ 7 ở câu đó mới chuyển sang Đã vững.</p>
-<ul class="nav nav-tabs mb-4" aria-label="Chế độ luyện">
-    <li class="nav-item"><a asp-action="Index" class="nav-link @(Model.BySession ? "" : "active")" aria-current="@(Model.BySession ? null : "page")">Luyện từng câu</a></li>
-    <li class="nav-item"><a asp-action="Index" asp-route-mode="session" class="nav-link @(Model.BySession ? "active" : "")" aria-current="@(Model.BySession ? "page" : null)">Luyện theo buổi</a></li>
-</ul>
+<nav class="seg mb-4" aria-label="Chế độ luyện"><a asp-action="Index" aria-current="@(Model.BySession ? null : "page")">Luyện từng câu</a><a asp-action="Index" asp-route-mode="session" aria-current="@(Model.BySession ? "page" : null)">Luyện theo buổi</a></nav>
 @if (Model.BySession)
 {
     <section aria-labelledby="sessionsHeading">

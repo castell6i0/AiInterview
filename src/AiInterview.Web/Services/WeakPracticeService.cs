@@ -37,7 +37,7 @@ public sealed class WeakPracticeService(AppDbContext db, IAiService ai, AiConsen
         var model = new PracticeIndexModel
         {
             AttemptCount = await db.WeakQuestions.Where(w => w.StudentId == user).SumAsync(w => w.AttemptCount, ct),
-            NextId = await Ordered(user, WeakQuestionStatus.Practicing).Select(w => (int?)w.Id).FirstOrDefaultAsync(ct),
+            NextId = await Ordered(db, user, WeakQuestionStatus.Practicing).Select(w => (int?)w.Id).FirstOrDefaultAsync(ct),
             BySession = bySession
         };
         (model.Practicing, model.PracticingCount, model.Page, model.PageCount) = await PageAsync(user, WeakQuestionStatus.Practicing, page, ct);
@@ -90,7 +90,7 @@ public sealed class WeakPracticeService(AppDbContext db, IAiService ai, AiConsen
 
     private async Task<List<int>> IdsAsync(string user, WeakQuestionStatus status, string[] topics, CancellationToken ct)
     {
-        var rows = await Ordered(user, status).Select(w => new { w.Id, w.SkillTags }).ToListAsync(ct);
+        var rows = await Ordered(db, user, status).Select(w => new { w.Id, w.SkillTags }).ToListAsync(ct);
         return rows.Where(w => topics.Length == 0 || Tags(w.SkillTags).Intersect(topics, StringComparer.OrdinalIgnoreCase).Any()).Select(w => w.Id).ToList();
     }
 
@@ -196,12 +196,12 @@ public sealed class WeakPracticeService(AppDbContext db, IAiService ai, AiConsen
         : await db.Turns.AsNoTracking().Where(t => t.SessionId == source.SessionId && t.MainQuestionNumber == source.MainQuestionNumber && t.SequenceNumber < source.SequenceNumber)
             .OrderBy(t => t.SequenceNumber).ToListAsync(ct);
 
-    private IQueryable<WeakQuestion> Ordered(string user, WeakQuestionStatus status) => db.WeakQuestions.AsNoTracking().Where(w => w.StudentId == user && w.Status == status)
+    internal static IQueryable<WeakQuestion> Ordered(AppDbContext db, string user, WeakQuestionStatus status) => db.WeakQuestions.AsNoTracking().Where(w => w.StudentId == user && w.Status == status)
         .OrderBy(w => (w.LastScore ?? w.FirstScore) == null).ThenBy(w => w.LastScore ?? w.FirstScore).ThenByDescending(w => w.CreatedAt).ThenByDescending(w => w.Id);
 
     private async Task<(List<PracticeRow> Rows, int Count, int Page, int PageCount)> PageAsync(string user, WeakQuestionStatus status, int page, CancellationToken ct)
     {
-        var query = Ordered(user, status);
+        var query = Ordered(db, user, status);
         var count = await query.CountAsync(ct);
         var pages = Math.Max(1, (count + PageSize - 1) / PageSize);
         page = Math.Clamp(page, 1, pages);

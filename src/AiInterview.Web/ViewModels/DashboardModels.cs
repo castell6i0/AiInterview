@@ -24,6 +24,7 @@ public sealed class DashboardModel
     public AiAccessState Ai { get; set; } = null!;
     public int PracticingCount { get; set; }
     public int MasteredCount { get; set; }
+    public int? NextWeakId { get; set; }
 }
 public sealed class HistoryModel
 {
