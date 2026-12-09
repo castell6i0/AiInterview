@@ -473,7 +473,7 @@ section[id],article[id]{scroll-margin-top:24px}
 .mic-button.recording+.mic-caption{color:var(--danger)}
 .mic-button.recording+.mic-caption::before{content:"Đang ghi âm · bấm để dừng"}
 .mic-button[hidden]+.mic-caption{display:none}
-.room-shell[data-mode="voice"] .room-answer textarea,.room-shell[data-mode="voice"] .room-answer textarea:focus{background-color:#000}
+.room-shell[data-mode="voice"] .room-answer textarea,.room-shell[data-mode="voice"] .room-answer textarea:focus{background-color:var(--bg)}
 /* Segmented progress: one cell per main question; JS still sets #progressBar width. */
 .progress-segments{position:relative;height:8px;border-radius:2px;background:var(--border-strong);overflow:hidden}
 .progress-segments>div{height:100%;background:var(--accent)}
