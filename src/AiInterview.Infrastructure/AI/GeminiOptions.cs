@@ -9,6 +9,7 @@ public sealed class GeminiOptions
     public int TimeoutSeconds { get; set; } = 90;
     public int MaxRetries { get; set; } = 2;
     public int MaxOutputTokens { get; set; } = 32768;
+    public string QuestionThinkingLevel { get; set; } = "";
     public bool IsFreeTier { get; set; }
     public decimal? InputPricePerMillionTokensUsd { get; set; }
     public decimal? OutputPricePerMillionTokensUsd { get; set; }

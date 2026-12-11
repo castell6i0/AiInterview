@@ -82,6 +82,31 @@ public class GeminiProtocolTests
         Assert.Equal("question", root.GetProperty("generationConfig").GetProperty("responseFormat").GetProperty("text").GetProperty("schema").GetProperty("required")[0].GetString());
     }
 
+    [Theory]
+    [InlineData("question", "low", "low")]
+    [InlineData("practice-variant", " Minimal ", "minimal")]
+    [InlineData("question", "XHIGH", "xhigh")]
+    [InlineData("question", "", null)]
+    [InlineData("question", null, null)]
+    [InlineData("practice-variant", null, null)]
+    [InlineData("evaluate-answer", "low", null)]
+    [InlineData("evaluate-session", "low", null)]
+    [InlineData("practice-answer", "low", null)]
+    [InlineData("skill-gap", "low", null)]
+    [InlineData("cv-analysis", "low", null)]
+    public async Task ThinkingLevelIsSentOnlyWhenGeneratingQuestions(string operation, string? level, string? expected)
+    {
+        var options = new GeminiOptions { ApiKey = "test-only-key" };
+        if (level is not null) options.QuestionThinkingLevel = level;
+        var service = new GeminiAiService(new HttpClient(), new DbContextOptionsBuilder<AppDbContext>().Options,
+            Options.Create(options), new AiRequestLimiter());
+        using var request = service.BuildMessage(new AiRequest("user", null, operation, "Task.", new { }, new { type = "object" }), true, 1);
+        using var payload = JsonDocument.Parse(await request.Content!.ReadAsStringAsync());
+        var config = payload.RootElement.GetProperty("generationConfig");
+        Assert.Equal("APPLICATION_JSON", config.GetProperty("responseFormat").GetProperty("text").GetProperty("mimeType").GetString());
+        Assert.Equal(expected, config.TryGetProperty("thinkingConfig", out var thinking) ? thinking.GetProperty("thinkingLevel").GetString() : null);
+    }
+
     [Fact]
     public async Task StreamEmitsActualProviderDeltasIgnoresThoughtsAndReadsFinalUsage()
     {

@@ -19,12 +19,16 @@ Key là cấu hình bí mật phía máy chủ, không nằm trong source, HTML,
 
 | Môi trường | Cách đặt |
 |---|---|
-| Máy phát triển (Development) | Chạy `.\Configure.ps1` tại thư mục có `AiInterview.sln`, chọn nhà cung cấp rồi nhập key (nhập ẩn). Script lưu vào .NET user-secrets ngoài source |
-| Máy chủ (Production) | Biến môi trường hoặc kho bí mật của hosting: `AI__Provider`, `Gemini__ApiKey` hoặc `OpenAI__ApiKey`, `Gemini__Model` hoặc `OpenAI__Model` |
+| Máy phát triển (Development) | Chạy `.\Configure.ps1` tại thư mục có `AiInterview.sln`, chọn nhà cung cấp rồi nhập key (nhập ẩn). Câu hỏi "Chuỗi AI dự phòng" cho nhập thứ tự, ví dụ `Gemini,Groq,OpenAI`, rồi hỏi key (và địa chỉ, model với nhà cung cấp kiểu OpenAI) của từng tên. Enter giữ giá trị cũ, `-` tắt chuỗi. Script lưu vào .NET user-secrets ngoài source |
+| Máy chủ (Production) | Biến môi trường hoặc kho bí mật của hosting: `AI__Provider`, `Gemini__ApiKey` hoặc `OpenAI__ApiKey`, `Gemini__Model` hoặc `OpenAI__Model`. Chuỗi dự phòng: `AI__Providers__0=Gemini`, `AI__Providers__1=Groq`, `OpenAiCompatible__Endpoints__0__Name=Groq`, `OpenAiCompatible__Endpoints__0__BaseUrl=https://api.groq.com/openai/v1`, `OpenAiCompatible__Endpoints__0__Model=openai/gpt-oss-120b`, `OpenAiCompatible__Endpoints__0__ApiKey=...` |
 
 | Cấu hình | Ý nghĩa |
 |---|---|
-| `AI:Provider` | `Gemini` (mặc định) hoặc `OpenAI` |
+| `AI:Provider` | `Gemini` (mặc định) hoặc `OpenAI`. Bị bỏ qua khi `AI:Providers` có giá trị |
+| `AI:Providers` | Chuỗi AI dự phòng theo thứ tự, ví dụ `["Gemini", "Groq", "OpenAI"]`. Mỗi tên là `Gemini`, `OpenAI` hoặc `Name` của một mục trong `OpenAiCompatible:Endpoints`. Chỉ tên đã có key mới được dùng. Rỗng (mặc định) thì chỉ dùng `AI:Provider` như trước |
+| `AI:FirstTextTimeoutSeconds` | Mặc định 12. Khi tạo câu hỏi trong chuỗi, nhà cung cấp chưa trả chữ nào sau số giây này thì chuyển sang nhà cung cấp kế tiếp. Ngoại lệ: khi endpoint kiểu OpenAI phải dùng chế độ JSON không stream, đồng hồ này không áp dụng, giới hạn là `TimeoutSeconds` của endpoint |
+| `OpenAiCompatible:Endpoints` | Danh sách nhà cung cấp kiểu OpenAI (Groq, Cerebras, OpenRouter): `Name` (chữ, số, gạch ngang, tối đa 20 ký tự, khác `Gemini` và `OpenAI`), `BaseUrl` (https), `ApiKey`, `Model` (tối đa 99 ký tự), `TimeoutSeconds` (mặc định 90), `MaxRequestsPerMinute` (mặc định 20) |
+| `Gemini:QuestionThinkingLevel` | Mức suy nghĩ khi tạo câu hỏi: rỗng (mặc định), `minimal`, `low`, `medium`, `high`, `xhigh` (không phân biệt hoa thường, gửi đi dạng chữ thường; model nào nhận mức nào xem tài liệu Gemini). Rỗng thì không gửi, model dùng mức mặc định của nó (`gemini-3.1-flash-lite` mặc định là `minimal`). Dùng Gemini 3 Flash có thể đặt `minimal` để nhanh hơn. Gemini 2.5 phải để rỗng. Chấm điểm và phân tích CV không dùng giá trị này |
 | `Gemini:ApiKey`, `OpenAI:ApiKey` | Key dùng chung của đơn vị vận hành |
 | `Gemini:Model`, `OpenAI:Model` | Model tài khoản API dùng được |
 | `AiQuota:SystemKeyEnabled` | `false` để tắt mọi thao tác AI, trang hiện "AI chưa sẵn sàng" |

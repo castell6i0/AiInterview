@@ -35,13 +35,13 @@ class MoonshineSpeechToText extends ISpeechToText {
 class BrowserTextToSpeech {
     constructor(language){
         this.language=language;this.baseLanguage=language.toLowerCase().split(/[-_]/)[0];this.voices=[];this.waiters=new Set();this.generation=0;this.utterance=null;this.controls=null;
-        this.preferenceKey=`interview-speech:${this.baseLanguage}`;this.voiceURI='';this.rate=0.95;
+        this.preferenceKey=`interview-speech:${this.baseLanguage}`;this.voiceURI='';this.rate=1;
         try{const saved=JSON.parse(window.localStorage.getItem(this.preferenceKey)||'null');if(saved){this.voiceURI=typeof saved.voiceURI==='string'?saved.voiceURI:'';this.rate=this.validRate(saved.rate);}}catch{}
         this.voicesChanged=()=>this.refreshVoices();
         if(this.supported){window.speechSynthesis.addEventListener?.('voiceschanged',this.voicesChanged);this.refreshVoices();}
     }
     get supported(){return !!window.speechSynthesis&&typeof window.SpeechSynthesisUtterance==='function';}
-    validRate(value){const number=Number(value);return Number.isFinite(number)&&number>=0.75&&number<=1.25?Math.round(number*20)/20:0.95;}
+    validRate(value){const number=Number(value);return Number.isFinite(number)&&number>=0.75&&number<=1.25?Math.round(number*20)/20:1;}
     get selectedVoice(){return this.voices.find(voice=>voice.voiceURI===this.voiceURI)||this.voices[0]||null;}
     persist(){try{window.localStorage.setItem(this.preferenceKey,JSON.stringify({voiceURI:this.voiceURI,rate:this.rate}));}catch{}}
     setVoice(uri){this.voiceURI=this.voices.some(voice=>voice.voiceURI===uri)?uri:'';this.stop();this.persist();this.renderControls();}
@@ -77,7 +77,7 @@ class BrowserTextToSpeech {
         this.refreshVoices();if(this.voices.length)return Promise.resolve();
         return new Promise(resolve=>{let timer;const finish=()=>{clearTimeout(timer);this.waiters.delete(finish);resolve();};this.waiters.add(finish);timer=setTimeout(finish,1800);});
     }
-    stop(){this.generation++;this.utterance=null;this.audio?.pause();this.audio=null;roomStage('idle','speaking');if(this.supported)window.speechSynthesis.cancel();for(const finish of [...this.waiters])finish();}
+    stop(){this.generation++;this.utterance=null;this.audio?.pause();this.audio=null;const playback=this.playback;this.playback=null;playback?.reader.cancel().catch(()=>{});playback?.context.close().catch(()=>{});roomStage('idle','speaking');if(this.supported)window.speechSynthesis.cancel();for(const finish of [...this.waiters])finish();}
     normalize(text){
         const vi=this.baseLanguage==='vi';
         return String(text||'').normalize('NFC')
@@ -103,13 +103,54 @@ class BrowserTextToSpeech {
         for(const sentence of text.split(/(?<=[.!?。;:])\s+/u))pack(sentence.split(/(?<=[,，])\s+/u),words);
         return parts.filter(Boolean);
     }
-    prefetch(url){window.fetch?.(url,{credentials:'same-origin'}).catch(()=>{});}
+    prefetch(url){window.fetch?.(url,{credentials:'same-origin',headers:{'X-Speech-Prefetch':'1'}}).then(response=>response.arrayBuffer()).catch(()=>{});}
     async playAudio(url,generation){
         if(typeof window.fetch!=='function'||typeof window.Audio!=='function')return false;
         for(let attempt=1;;attempt++){
             const response=await window.fetch(url,{credentials:'same-origin'}).catch(()=>null);
-            if(generation!==this.generation)return true;
+            if(generation!==this.generation){response?.body?.cancel?.().catch(()=>{});return true;}
             if(response?.status===404)return false;
+            if(response?.ok&&this.rate===1&&response.headers?.get?.('X-Speech-Source')==='vieneu'&&typeof window.AudioContext==='function'&&typeof response.body?.getReader==='function'){
+                const reader=response.body.getReader(),context=new window.AudioContext(),playback=this.playback={reader,context};
+                const join=(first,second)=>{const joined=new Uint8Array(first.length+second.length);joined.set(first);joined.set(second,first.length);return joined;};
+                const wav=bytes=>{
+                    const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.length),tag=at=>String.fromCharCode(...bytes.subarray(at,at+4));
+                    if(bytes.length>=12&&(tag(0)!=='RIFF'||tag(8)!=='WAVE'))return false;
+                    let fmt=null;
+                    for(let at=12,size;at+8<=bytes.length;at+=8+size+size%2){
+                        size=view.getUint32(at+4,true);
+                        if(tag(at)==='fmt '&&at+24<=bytes.length)fmt={pcm:view.getUint16(at+8,true)===1&&view.getUint16(at+22,true)===16,channels:view.getUint16(at+10,true),rate:view.getUint32(at+12,true)};
+                        if(tag(at)==='data')return !!(fmt?.pcm&&fmt.channels&&fmt.rate)&&{channels:fmt.channels,rate:fmt.rate,frame:fmt.channels*2,dataAt:at+8};
+                    }
+                    return bytes.length>65536?false:null;
+                };
+                if(context.state==='suspended')context.resume().catch(()=>{});
+                let head=new Uint8Array(0),format=null,carry=new Uint8Array(0),at=0,last=null;
+                try{
+                    for(;;){
+                        const {done,value}=await reader.read();
+                        if(generation!==this.generation)return true;
+                        if(done)break;
+                        let bytes=value;
+                        if(!format){head=join(head,bytes);format=wav(head);if(format===false)break;if(!format)continue;bytes=head.subarray(format.dataAt);}
+                        bytes=join(carry,bytes);
+                        const usable=bytes.length-bytes.length%format.frame;carry=bytes.slice(usable);
+                        if(!usable)continue;
+                        const frames=usable/format.frame,buffer=context.createBuffer(format.channels,frames,format.rate),view=new DataView(bytes.buffer,bytes.byteOffset,usable);
+                        for(let channel=0;channel<format.channels;channel++){const samples=new Float32Array(frames);for(let i=0;i<frames;i++)samples[i]=view.getInt16(i*format.frame+channel*2,true)/32768;buffer.copyToChannel(samples,channel);}
+                        const source=context.createBufferSource();source.buffer=buffer;source.connect(context.destination);
+                        at=Math.max(at,context.currentTime+0.05);source.start(at);at+=buffer.duration;
+                        if(!last)roomStage('speaking');
+                        last=source;
+                    }
+                }catch{}
+                if(generation!==this.generation)return true;
+                const finish=()=>{if(this.playback!==playback)return;this.playback=null;reader.cancel().catch(()=>{});context.close().catch(()=>{});roomStage('idle','speaking');};
+                if(!last){finish();return false;}
+                if(context.state==='suspended'){finish();this.controls?.notice?.('Trình duyệt chặn phát âm thanh. Bấm Đọc câu hỏi để nghe.');return true;}
+                if(context.currentTime>=at)finish();else last.onended=finish;
+                return true;
+            }
             if(response?.ok){
                 const src=URL.createObjectURL(await response.blob());
                 if(generation!==this.generation){URL.revokeObjectURL(src);return true;}
@@ -132,7 +173,7 @@ class BrowserTextToSpeech {
         this.stop();const generation=this.generation;
         if(audioUrl&&await this.playAudio(audioUrl,generation))return true;
         if(generation!==this.generation)return false;
-        if(audioUrl)this.controls?.notice?.('Buổi này chưa có giọng Gemini, đang dùng giọng đọc của trình duyệt.');
+        if(audioUrl)this.controls?.notice?.('Chưa có giọng đọc AI, đang dùng giọng đọc của trình duyệt.');
         const normalized=this.normalize(text);if(!this.supported||!normalized)return false;
         await this.waitForVoices();if(generation!==this.generation)return false;this.refreshVoices();
         const voice=this.selectedVoice;

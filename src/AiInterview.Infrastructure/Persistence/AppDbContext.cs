@@ -38,7 +38,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
     {
         base.OnModelCreating(model);
         model.Entity<ApplicationUser>().Property(x => x.FullName).HasMaxLength(160);
-        model.Entity<ApplicationUser>().Property(x => x.AiConsentProvider).HasMaxLength(20);
+        model.Entity<ApplicationUser>().Property(x => x.AiConsentProvider).HasMaxLength(100);
         model.Entity<UserAiSettings>(e =>
         {
             e.HasKey(x => x.UserId);
@@ -105,7 +105,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
             e.HasOne<JobDescription>().WithMany().HasForeignKey(x => x.JobDescriptionId);
             e.Property(x => x.RowVersion).IsRowVersion();
             e.Property(x => x.FocusSkills).HasMaxLength(1000);
-            e.Property(x => x.AiProvider).HasMaxLength(20).HasDefaultValue("Gemini");
+            e.Property(x => x.AiProvider).HasMaxLength(100).HasDefaultValue("Gemini");
             e.HasIndex(x => new { x.StudentId, x.CreatedAt });
             e.HasIndex(x => new { x.StudentId, x.Status });
             e.HasMany(x => x.Turns).WithOne(x => x.Session).HasForeignKey(x => x.SessionId);

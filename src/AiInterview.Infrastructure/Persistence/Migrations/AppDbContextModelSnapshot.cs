@@ -421,8 +421,8 @@ namespace AiInterview.Infrastructure.Persistence.Migrations
                     b.Property<string>("AiProvider")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
-                        .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
                         .HasDefaultValue("Gemini");
 
                     b.Property<DateTimeOffset?>("BusyUntil")
@@ -1245,8 +1245,8 @@ namespace AiInterview.Infrastructure.Persistence.Migrations
                         .HasColumnType("datetimeoffset");
 
                     b.Property<string>("AiConsentProvider")
-                        .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)");
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
 
                     b.Property<string>("ConcurrencyStamp")
                         .IsConcurrencyToken()

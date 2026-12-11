@@ -45,6 +45,12 @@ function Ensure-ConfigSection {
     if ($Config[$Name] -isnot [System.Collections.IDictionary]) { throw "Muc '$Name' phai la JSON object. Tep cu chua bi thay doi." }
 }
 
+function Get-ConfigList {
+    param([AllowNull()][object]$Value)
+    if ($Value -is [System.Collections.IDictionary]) { return @($Value.Keys | Sort-Object { [int]$_ } | ForEach-Object { $Value[$_] }) }
+    return @($Value | Where-Object { $null -ne $_ })
+}
+
 function Reveal-ForLocalSave {
     param([System.Security.SecureString]$Value)
     $pointer = [IntPtr]::Zero
@@ -89,6 +95,52 @@ foreach ($sourceConfig in @($baseConfig, $localConfig)) {
 }
 $modelInput = Read-Host "Model $provider [$currentModel] (Enter = giu nguyen)"
 
+$currentChain = @()
+foreach ($sourceConfig in @($baseConfig, $localConfig)) {
+    if ($sourceConfig.ContainsKey('AI') -and $sourceConfig['AI'] -is [System.Collections.IDictionary] -and $sourceConfig['AI'].ContainsKey('Providers')) {
+        $currentChain = @(Get-ConfigList $sourceConfig['AI']['Providers'])
+    }
+}
+$chainText = if ($currentChain.Count -gt 0) { $currentChain -join ',' } else { 'tat' }
+$chainInput = Read-Host "Chuoi AI du phong theo thu tu, vd Gemini,Groq,OpenAI [$chainText] (Enter = giu nguyen, - = tat)"
+$chain = if ([string]::IsNullOrWhiteSpace($chainInput)) { $currentChain }
+    elseif ($chainInput.Trim() -eq '-') { @() }
+    else { @($chainInput.Split(',') | ForEach-Object { $_.Trim() } | Where-Object { $_ }) }
+$chain = @(foreach ($name in $chain) {
+    if ($name -ieq 'Gemini') { 'Gemini' }
+    elseif ($name -ieq 'OpenAI') { 'OpenAI' }
+    elseif ($name -cmatch '^[A-Za-z0-9-]{1,20}$') { $name }
+    else { throw "Ten '$name' chi gom chu, so, gach ngang, toi da 20 ky tu. Tep cu chua bi thay doi." }
+})
+if (@($chain | Sort-Object -Unique).Count -ne $chain.Count -or ($chain -join ', ').Length -gt 100) {
+    throw 'Chuoi AI co ten trung nhau hoac dai qua 100 ky tu. Tep cu chua bi thay doi.'
+}
+$endpoints = @()
+if ($localConfig.ContainsKey('OpenAiCompatible') -and $localConfig['OpenAiCompatible'] -is [System.Collections.IDictionary] -and $localConfig['OpenAiCompatible'].ContainsKey('Endpoints')) {
+    $endpoints = @(Get-ConfigList $localConfig['OpenAiCompatible']['Endpoints'])
+}
+$knownUrls = @{ Groq = 'https://api.groq.com/openai/v1'; Cerebras = 'https://api.cerebras.ai/v1'; OpenRouter = 'https://openrouter.ai/api/v1' }
+$knownModels = @{ Groq = 'openai/gpt-oss-120b'; Cerebras = 'gpt-oss-120b' }
+$chainEntries = @()
+foreach ($name in $chain) {
+    if ($name -eq $provider) { continue }
+    if ($name -in @('Gemini', 'OpenAI')) {
+        $chainEntries += @{ Name = $name; Key = (Read-Host "$name API key (Enter = giu nguyen key cua $name)" -AsSecureString) }
+        continue
+    }
+    $endpoint = $endpoints | Where-Object { $_['Name'] -eq $name } | Select-Object -First 1
+    $currentUrl = if ($endpoint -and $endpoint['BaseUrl']) { [string]$endpoint['BaseUrl'] } else { [string]$knownUrls[$name] }
+    $currentEndpointModel = if ($endpoint -and $endpoint['Model']) { [string]$endpoint['Model'] } else { [string]$knownModels[$name] }
+    $urlInput = Read-Host "Dia chi API $name [$currentUrl] (Enter = giu nguyen)"
+    $endpointModelInput = Read-Host "Model $name [$currentEndpointModel] (Enter = giu nguyen)"
+    $chainEntries += @{
+        Name = $name
+        Url = if ([string]::IsNullOrWhiteSpace($urlInput)) { $currentUrl } else { $urlInput.Trim() }
+        Model = if ([string]::IsNullOrWhiteSpace($endpointModelInput)) { $currentEndpointModel } else { $endpointModelInput.Trim() }
+        Key = (Read-Host "$name API key (Enter = giu nguyen key cua $name)" -AsSecureString)
+    }
+}
+
 $temporaryPath = $null
 $plainKey = $null
 $plainPassword = $null
@@ -121,6 +173,30 @@ try {
         Ensure-ConfigSection $localConfig $provider
         $localConfig[$provider]['Model'] = $modelInput.Trim()
     }
+    $localConfig['AI']['Providers'] = @($chain)
+    foreach ($entry in $chainEntries) {
+        $name = $entry.Name
+        if ($name -notin @('Gemini', 'OpenAI')) {
+            if ($entry.Url -notmatch '^https://[^\s?#@]+$') { throw "Dia chi API cua $name phai la https://..., khong chua khoang trang, ? hoac #. Tep cu chua bi thay doi." }
+            if ([string]::IsNullOrWhiteSpace($entry.Model)) { throw "Chua nhap model cho $name. Tep cu chua bi thay doi." }
+            $endpoint = $endpoints | Where-Object { $_['Name'] -eq $name } | Select-Object -First 1
+            if (-not $endpoint) { $endpoint = @{}; $endpoints += ,$endpoint }
+            $endpoint['Name'] = $name
+            $endpoint['BaseUrl'] = $entry.Url
+            $endpoint['Model'] = $entry.Model
+        }
+        if ($entry.Key.Length -gt 0) {
+            $plainChainKey = Reveal-ForLocalSave $entry.Key
+            if ([string]::IsNullOrWhiteSpace($plainChainKey)) { throw "API key cua $name khong duoc chi gom khoang trang. Tep cu chua bi thay doi." }
+            if ($name -in @('Gemini', 'OpenAI')) { Ensure-ConfigSection $localConfig $name; $localConfig[$name]['ApiKey'] = $plainChainKey.Trim() }
+            else { $endpoint['ApiKey'] = $plainChainKey.Trim() }
+            $plainChainKey = $null
+        }
+    }
+    if ($endpoints.Count -gt 0) {
+        Ensure-ConfigSection $localConfig 'OpenAiCompatible'
+        $localConfig['OpenAiCompatible']['Endpoints'] = @($endpoints)
+    }
 
     # Temporary credentials stay in the user profile outside the source tree.
     $temporaryDirectory = Split-Path -Parent $localPath
@@ -146,7 +222,8 @@ try {
 }
 finally {
     if ($temporaryPath -and (Test-Path -LiteralPath $temporaryPath)) { Remove-Item -LiteralPath $temporaryPath -Force }
-    $plainKey = $null; $plainPassword = $null; $plainConnection = $null; $serializedConfig = $null; $localConfig = $null
+    $plainKey = $null; $plainPassword = $null; $plainConnection = $null; $plainChainKey = $null; $serializedConfig = $null; $localConfig = $null; $endpoints = $null
     $originalBytes = $null; $currentBytes = $null
     $apiKeyInput.Dispose(); $demoPasswordInput.Dispose(); $connectionInput.Dispose()
+    foreach ($entry in $chainEntries) { $entry.Key.Dispose() }
 }

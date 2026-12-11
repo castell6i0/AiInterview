@@ -49,25 +49,40 @@ builder.Services.AddControllersWithViews(options =>
 });
 builder.Services.AddAntiforgery(options => options.HeaderName = "RequestVerificationToken");
 builder.Services.AddOptions<GeminiOptions>().Bind(builder.Configuration.GetSection("Gemini"))
-    .Validate(x => x.MaxRequestsPerMinute is >= 1 and <= 1000 && x.MaxRetries is >= 0 and <= 3 && x.TimeoutSeconds is >= 10 and <= 300,
-        "Gemini: kiểm tra MaxRequestsPerMinute (1..1000), MaxRetries (0..3), TimeoutSeconds (10..300).").ValidateOnStart();
+    .Validate(x => x.MaxRequestsPerMinute is >= 1 and <= 1000 && x.MaxRetries is >= 0 and <= 3 && x.TimeoutSeconds is >= 10 and <= 300
+        && (x.QuestionThinkingLevel ?? "").Trim().ToLowerInvariant() is "" or "minimal" or "low" or "medium" or "high" or "xhigh",
+        "Gemini: kiểm tra MaxRequestsPerMinute (1..1000), MaxRetries (0..3), TimeoutSeconds (10..300), QuestionThinkingLevel (rỗng, minimal, low, medium, high, xhigh).").ValidateOnStart();
 builder.Services.AddOptions<OpenAiOptions>().Bind(builder.Configuration.GetSection("OpenAI"))
     .Validate(x => x.MaxRequestsPerMinute is >= 1 and <= 1000 && x.MaxRetries is >= 0 and <= 3 && x.TimeoutSeconds is >= 10 and <= 300,
         "OpenAI: kiểm tra MaxRequestsPerMinute (1..1000), MaxRetries (0..3), TimeoutSeconds (10..300).").ValidateOnStart();
-builder.Services.Configure<AiProviderOptions>(builder.Configuration.GetSection("AI"));
+builder.Services.AddOptions<OpenAiCompatibleOptions>().Bind(builder.Configuration.GetSection("OpenAiCompatible"))
+    .Validate(x => x.IsValid(), "OpenAiCompatible:Endpoints: Name chỉ gồm chữ, số, gạch ngang (tối đa 20 ký tự, không trùng, khác Gemini và OpenAI), BaseUrl là https, Model tối đa 99 ký tự, TimeoutSeconds (10..300), MaxRequestsPerMinute (1..1000).").ValidateOnStart();
+builder.Services.AddOptions<AiProviderOptions>().Bind(builder.Configuration.GetSection("AI"))
+    .Validate<Microsoft.Extensions.Options.IOptions<OpenAiCompatibleOptions>>((x, compatible) => x.IsValid(compatible.Value),
+        "AI: Providers chỉ nhận Gemini, OpenAI hoặc Name trong OpenAiCompatible:Endpoints, không trùng, nhãn ghép tối đa 100 ký tự; FirstTextTimeoutSeconds (1..300).").ValidateOnStart();
 var selectedAiProvider = builder.Configuration["AI:Provider"] ?? "Gemini";
 if (selectedAiProvider is not ("Gemini" or "OpenAI")) throw new InvalidOperationException("AI:Provider chỉ nhận Gemini hoặc OpenAI.");
 builder.Services.AddSingleton<AiRequestLimiter>();
+builder.Services.AddSingleton<AiProviderHealth>();
 builder.Services.AddMemoryCache();
 builder.Services.AddHttpClient(nameof(GeminiAiService), client => client.Timeout = Timeout.InfiniteTimeSpan)
     .RedactLoggedHeaders(["x-goog-api-key"]);
 builder.Services.AddHttpClient(nameof(OpenAiService), client => client.Timeout = Timeout.InfiniteTimeSpan)
+    .RedactLoggedHeaders(["Authorization"]);
+builder.Services.AddHttpClient(nameof(OpenAiCompatibleService), client => client.Timeout = Timeout.InfiniteTimeSpan)
     .RedactLoggedHeaders(["Authorization"]);
 builder.Services.AddScoped<CurrentUserAiConfiguration>();
 builder.Services.AddScoped<IAiService>(services => services.GetRequiredService<CurrentUserAiConfiguration>().CreateService(
     services.GetRequiredService<IHttpClientFactory>(), services.GetRequiredService<DbContextOptions<AppDbContext>>(),
     services.GetRequiredService<AiRequestLimiter>()));
 builder.Services.AddScoped<AiConsentService>();
+builder.Services.AddOptions<VieNeuSpeechOptions>().Bind(builder.Configuration.GetSection("Speech:VieNeu"))
+    .Validate(x => x.IsValid(), "Speech:VieNeu: BaseUrl để rỗng hoặc là URL http/https tuyệt đối, VoiceVietnamese và VoiceEnglish không rỗng (tối đa 64 ký tự), StartTimeoutSeconds (1..60) không lớn hơn TimeoutSeconds (10..300), CooldownSeconds (0..3600).").ValidateOnStart();
+builder.Services.AddHttpClient(nameof(VieNeuSpeechService), client => client.Timeout = Timeout.InfiniteTimeSpan);
+builder.Services.AddSingleton<VieNeuSpeechService>();
+builder.Services.AddScoped(services => new GeminiAiService(services.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(GeminiAiService)),
+    services.GetRequiredService<DbContextOptions<AppDbContext>>(), services.GetRequiredService<Microsoft.Extensions.Options.IOptions<GeminiOptions>>(),
+    services.GetRequiredService<AiRequestLimiter>(), true));
 builder.Services.AddScoped<ICvTextExtractor, CvTextExtractor>();
 builder.Services.AddScoped<IDeliveryAnalyticsService, DeliveryAnalyticsService>();
 builder.Services.AddScoped<InterviewService>();

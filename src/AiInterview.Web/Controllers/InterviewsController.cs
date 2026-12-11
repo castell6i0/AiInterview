@@ -131,29 +131,73 @@ public sealed class InterviewsController(InterviewService interviews, AppDbConte
     [Authorize(Roles = Roles.Student)]
     public async Task<IActionResult> Speech(Guid id, Guid turnId, CancellationToken ct)
     {
-        var question = await db.Turns.Where(t => t.Id == turnId && t.SessionId == id && t.Session.StudentId == UserId)
-            .Select(t => t.Question).SingleOrDefaultAsync(ct);
-        if (question is null || ai is not GeminiAiService gemini || !ai.IsConfigured) return NotFound();
+        var turn = await db.Turns.Where(t => t.Id == turnId && t.SessionId == id && t.Session.StudentId == UserId)
+            .Select(t => new { t.Question, t.Session.Language }).SingleOrDefaultAsync(ct);
+        if (turn is null || !ai.IsConfigured) return NotFound();
         if (!await consent.HasAsync(UserId, ct)) { var required = consent.Required(); return StatusCode(403, new { message = required.Message, code = required.Code }); }
+        var vieNeu = HttpContext.RequestServices.GetService<VieNeuSpeechService>();
+        if (Request.Headers["X-Speech-Prefetch"] == "1" && vieNeu is { IsAvailable: true }) return NoContent();
         var cache = HttpContext.RequestServices.GetRequiredService<IMemoryCache>();
+        var gemini = ai.Provider.Split(", ").Contains("Gemini") && HttpContext.RequestServices.GetService<GeminiAiService>() is { IsConfigured: true } configured ? configured : null;
         var key = $"speech:{turnId}";
         var user = UserId;
-        var speaking = cache.GetOrCreate(key, entry =>
+        var text = Regex.Replace(turn.Question, @"```[\s\S]*?(```|$)", " ");
+        var expiry = new MemoryCacheEntryOptions { SlidingExpiration = TimeSpan.FromHours(2) };
+        void Release(Task<byte[]> task) { lock (cache) if (cache.Get<Task<byte[]>>(key) == task) cache.Remove(key); }
+        while (true)
         {
-            entry.SlidingExpiration = TimeSpan.FromHours(2);
-            return gemini.SpeakAsync(user, id, Regex.Replace(question, @"```[\s\S]*?(```|$)", " "), CancellationToken.None);
-        })!;
-        try
-        {
-            var audio = await speaking.WaitAsync(ct);
-            Response.Headers.CacheControl = "private, max-age=86400";
-            return File(audio, "audio/wav");
-        }
-        catch (AiServiceException ex)
-        {
-            cache.Remove(key);
-            if (ex.Code is "quota" or "rate_limit" or "system_concurrency") Response.Headers.RetryAfter = "20";
-            return StatusCode(503, new { message = ex.Message, code = ex.Code });
+            var claim = new TaskCompletionSource<byte[]>(TaskCreationOptions.RunContinuationsAsynchronously);
+            Task<byte[]> speaking;
+            lock (cache) speaking = cache.Get<Task<byte[]>>(key) ?? cache.Set(key, claim.Task, expiry);
+            if (speaking == claim.Task)
+            {
+                try
+                {
+                    using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                    if (vieNeu is not null) timeout.CancelAfter(vieNeu.Timeout);
+                    using var response = vieNeu is null ? null : await vieNeu.OpenAsync(text, turn.Language, ct);
+                    if (response is not null)
+                    {
+                        const int cacheLimit = 8 << 20;
+                        Response.ContentType = "audio/wav";
+                        Response.Headers["X-Speech-Source"] = "vieneu";
+                        Response.Headers.CacheControl = "no-store";
+                        using var copy = new MemoryStream();
+                        try
+                        {
+                            await using var body = await response.Content.ReadAsStreamAsync(timeout.Token);
+                            var buffer = new byte[16384];
+                            for (int read; (read = await body.ReadAsync(buffer, timeout.Token)) > 0;)
+                            {
+                                await Response.Body.WriteAsync(buffer.AsMemory(0, read), ct);
+                                await Response.Body.FlushAsync(ct);
+                                if (copy.Length <= cacheLimit) copy.Write(buffer, 0, read);
+                            }
+                        }
+                        catch (Exception error) when (error is HttpRequestException or IOException || error is OperationCanceledException && !ct.IsCancellationRequested) { return new EmptyResult(); }
+                        var streamed = copy.ToArray();
+                        if (streamed.Length <= cacheLimit && VieNeuSpeechService.TryFixWavHeader(streamed)) claim.SetResult(streamed);
+                        return new EmptyResult();
+                    }
+                    if (gemini is null) return NotFound();
+                    Response.Headers["X-Speech-Source"] = "gemini";
+                    lock (cache) speaking = cache.Set(key, gemini.SpeakAsync(user, id, text, CancellationToken.None), expiry);
+                }
+                finally { if (!claim.Task.IsCompletedSuccessfully) { Release(claim.Task); claim.TrySetCanceled(); } }
+            }
+            try
+            {
+                var audio = await speaking.WaitAsync(ct);
+                Response.Headers.CacheControl = "private, max-age=86400";
+                return File(audio, "audio/wav");
+            }
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested) { Release(speaking); }
+            catch (AiServiceException ex)
+            {
+                Release(speaking);
+                if (ex.Code is "quota" or "rate_limit" or "system_concurrency") Response.Headers.RetryAfter = "20";
+                return StatusCode(503, new { message = ex.Message, code = ex.Code });
+            }
         }
     }
     [HttpPost, ValidateAntiForgeryToken, Authorize(Roles = Roles.Student)]
